@@ -1,0 +1,47 @@
+[
+  {
+    "id": "REG55335",
+    "name": "Fina Sharlet",
+    "dob": "16-12-2003",
+    "nid": "41470896",
+    "phone": "0799323003",
+    "email": "caphiesharlet@gmail.com",
+    "address": "ngong road nairobi",
+    "emergency": "0789503087",
+    "insurance": "N/A",
+    "gender": "Female",
+    "blood": "AB+",
+    "status": "Emergency",
+    "registered": "2026-03-29 17:14"
+  },
+  {
+    "id": "REG70509",
+    "name": "Fina Sharlet",
+    "dob": "16-12-2004",
+    "nid": "41470896",
+    "phone": "0799323003",
+    "email": "caphiesharlet@gmail.com",
+    "address": "ngong road nairobi",
+    "emergency": "0789503087",
+    "insurance": "Not Applicable",
+    "gender": "Female",
+    "blood": "AB+",
+    "status": "Emergency",
+    "registered": "2026-03-30 00:09"
+  },
+  {
+    "id": "REG74370",
+    "name": "lk",
+    "dob": "2006",
+    "nid": "201234667",
+    "phone": "12345678",
+    "email": "gyuvuhugiy@gmail.com",
+    "address": "hjjk790",
+    "emergency": "0722334567",
+    "insurance": "jgyuyupp[uiz",
+    "gender": "Female",
+    "blood": "O+",
+    "status": "Emergency",
+    "registered": "2026-03-30 00:22"
+  }
+]
