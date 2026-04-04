@@ -1,0 +1,65 @@
+{
+  "timestamp": "2026-03-30T18:34:33.832171",
+  "input_file": "dataset/Final_Augmented_dataset_Diseases_and_Symptoms.csv",
+  "output_file": "dataset/cleaned_data.csv",
+  "steps": {
+    "loading": {
+      "rows": 246945,
+      "columns": 378
+    },
+    "initial_statistics": {
+      "total_rows": 246945,
+      "total_columns": 378,
+      "symptom_columns": 377,
+      "unique_diseases": 773,
+      "disease_distribution": {
+        "min": 1,
+        "max": 1219,
+        "mean": 319.46313065976716,
+        "median": 168.0
+      }
+    },
+    "missing_values": {},
+    "duplicate_detection": {
+      "total_rows": 246945,
+      "exact_duplicates": 57298,
+      "duplicate_percentage": 23.202737451659278,
+      "top_duplicate_diseases": {
+        "urge incontinence": 346,
+        "ovarian cyst": 342,
+        "mitral valve disease": 338,
+        "social phobia": 336,
+        "attention deficit hyperactivity disorder (adhd)": 334,
+        "parkinson disease": 333,
+        "iridocyclitis": 332,
+        "alcohol abuse": 331,
+        "idiopathic absence of menstruation": 331,
+        "molluscum contagiosum": 329
+      }
+    },
+    "after_duplicate_removal": {
+      "rows": 189647,
+      "columns": 378
+    },
+    "after_disease_filtering": {
+      "rows": 189601,
+      "columns": 378
+    },
+    "final_statistics": {
+      "total_rows": 189601,
+      "total_columns": 378,
+      "symptom_columns": 377,
+      "unique_diseases": 727,
+      "disease_distribution": {
+        "min": 2,
+        "max": 1219,
+        "mean": 260.79917469050895,
+        "median": 87.0
+      }
+    },
+    "output": {
+      "rows": 189601,
+      "file": "dataset/cleaned_data.csv"
+    }
+  }
+}

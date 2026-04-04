@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Clinical Decision Support System</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div id="app">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo">
+                    <i class="fas fa-stethoscope"></i>
+                    <span>CDSS</span>
+                </div>
+                <button class="toggle-sidebar" id="toggle-btn">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+
+            <nav class="sidebar-nav">
+                <ul class="nav-list">
+                    <li><a href="#" data-tab="dashboard" class="nav-item active">
+                        <i class="fas fa-chart-line"></i>
+                        <span>Dashboard</span>
+                    </a></li>
+                    <li><a href="#" data-tab="registration" class="nav-item">
+                        <i class="fas fa-user-plus"></i>
+                        <span>Registration</span>
+                    </a></li>
+                    <li><a href="#" data-tab="history" class="nav-item">
+                        <i class="fas fa-history"></i>
+                        <span>Patient History</span>
+                    </a></li>
+                    <li><a href="#" data-tab="diagnosis" class="nav-item">
+                        <i class="fas fa-brain"></i>
+                        <span>Clinical AI</span>
+                    </a></li>
+                    <li><a href="#" data-tab="orders" class="nav-item">
+                        <i class="fas fa-prescription-bottle"></i>
+                        <span>Orders</span>
+                    </a></li>
+                    <li><a href="#" data-tab="reports" class="nav-item">
+                        <i class="fas fa-file-pdf"></i>
+                        <span>Reports</span>
+                    </a></li>
+                    <li><a href="#" data-tab="admin" class="nav-item">
+                        <i class="fas fa-cog"></i>
+                        <span>Admin</span>
+                    </a></li>
+                </ul>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="user-info">
+                    <i class="fas fa-user-circle"></i>
+                    <span>Administrator</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Mobile Menu Toggle -->
+        <button class="mobile-menu-toggle" id="mobile-toggle">
+            <i class="fas fa-bars"></i>
+        </button>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <div class="content-wrapper">
+            <!-- Dashboard Tab -->
+            <div id="dashboard" class="tab-content active">
+                <div class="header">
+                    <h2>Dashboard</h2>
+                    <p id="timestamp" class="timestamp"></p>
+                </div>
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <h3 id="total-patients">0</h3>
+                        <p>Registered Patients</p>
+                    </div>
+                    <div class="stat-card">
+                        <h3 id="total-diagnoses">0</h3>
+                        <p>Diagnoses Made</p>
+                    </div>
+                    <div class="stat-card">
+                        <h3 id="critical-cases">0</h3>
+                        <p>Critical Cases</p>
+                    </div>
+                </div>
+
+                <div class="recent-diagnoses">
+                    <h3>Recent Diagnoses</h3>
+                    <div id="recent-list" class="diagnosis-list">
+                        <p class="placeholder">No diagnoses yet</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Patient Registration Tab -->
+            <div id="registration" class="tab-content">
+                <div class="header">
+                    <h2>Register New Patient</h2>
+                </div>
+                <form id="registration-form" class="form-grid">
+                    <div class="form-group">
+                        <label>Full Name *</label>
+                        <input type="text" name="name" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Date of Birth *</label>
+                        <input type="date" name="date_of_birth" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Gender</label>
+                        <select name="gender">
+                            <option>Male</option>
+                            <option>Female</option>
+                            <option>Other</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>National ID</label>
+                        <input type="text" name="nid">
+                    </div>
+                    <div class="form-group">
+                        <label>Phone</label>
+                        <input type="tel" name="phone">
+                    </div>
+                    <div class="form-group">
+                        <label>Email</label>
+                        <input type="email" name="email">
+                    </div>
+                    <div class="form-group">
+                        <label>Address</label>
+                        <input type="text" name="address">
+                    </div>
+                    <div class="form-group">
+                        <label>Emergency Contact</label>
+                        <input type="tel" name="emergency_contact">
+                    </div>
+                    <div class="form-group">
+                        <label>Insurance / NHIF</label>
+                        <input type="text" name="insurance">
+                    </div>
+                    <div class="form-group">
+                        <label>Blood Type</label>
+                        <select name="blood_type">
+                            <option>A+</option>
+                            <option>A-</option>
+                            <option>B+</option>
+                            <option>B-</option>
+                            <option>O+</option>
+                            <option>O-</option>
+                            <option>AB+</option>
+                            <option>AB-</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Allergies</label>
+                        <textarea name="allergies" rows="2"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>Status</label>
+                        <select name="status">
+                            <option>Outpatient</option>
+                            <option>Inpatient</option>
+                            <option>Emergency</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Register Patient</button>
+                    <button type="reset" class="btn btn-secondary">Clear</button>
+                </form>
+                <div id="registration-message" class="message"></div>
+            </div>
+
+            <!-- Diagnosis Tab -->
+            <div id="diagnosis" class="tab-content">
+                <div class="header">
+                    <h2>AI Diagnosis</h2>
+                </div>
+                <form id="diagnosis-form" class="form-section">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Patient Registration ID *</label>
+                            <input type="number" id="patient-id" placeholder="Enter patient registration ID" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Patient Name</label>
+                            <input type="text" id="patient-name" readonly>
+                        </div>
+                        <button type="button" class="btn btn-secondary" onclick="loadPatientInfo()">Load Patient</button>
+                    </div>
+
+                    <div class="form-group full-width">
+                        <label>Symptoms (comma-separated) *</label>
+                        <div class="autocomplete-container">
+                            <textarea id="symptoms" placeholder="e.g., fever, shortness of breath, chest pain" required></textarea>
+                            <div id="symptoms-suggestions" class="autocomplete-suggestions"></div>
+                        </div>
+                        <small>Start typing symptoms and they'll be matched from the database of 378+ medical symptoms</small>
+                    </div>
+
+                    <div class="form-group full-width">
+                        <label>Clinical Notes</label>
+                        <textarea id="clinical-notes" rows="4" placeholder="Additional clinical observations..."></textarea>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">Run AI Diagnosis</button>
+                </form>
+
+                <!-- Diagnosis Result -->
+                <div id="diagnosis-result" class="result-section" style="display: none;">
+                    <div class="result-header">
+                        <h3>Diagnosis Result</h3>
+                        <span id="risk-badge" class="risk-badge">LOW</span>
+                    </div>
+                    <div class="result-content">
+                        <div class="result-item">
+                            <strong>Disease:</strong>
+                            <span id="result-disease"></span>
+                        </div>
+                        <div class="result-item">
+                            <strong>Confidence:</strong>
+                            <span id="result-confidence"></span>
+                        </div>
+                        <div class="result-item">
+                            <strong>Risk Level:</strong>
+                            <span id="result-risk"></span>
+                        </div>
+                        <div class="result-item">
+                            <strong>Treatment:</strong>
+                            <span id="result-treatment"></span>
+                        </div>
+                        <div class="result-item">
+                            <strong>Medication:</strong>
+                            <span id="result-medication"></span>
+                        </div>
+                    </div>
+                    <div id="differential-diagnoses" class="differential-diagnoses" style="display: none;">
+                        <!-- Differential diagnoses will be populated here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- History Tab -->
+            <div id="history" class="tab-content">
+                <div class="header">
+                    <h2>Patient History</h2>
+                </div>
+                <div class="search-box">
+                    <input type="text" id="search-patient" placeholder="Search by patient name or ID...">
+                </div>
+                <div id="history-list" class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Patient</th>
+                                <th>Disease</th>
+                                <th>Confidence</th>
+                                <th>Risk</th>
+                                <th>Treatment</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-body">
+                            <tr>
+                                <td colspan="6" class="placeholder">No diagnosis history</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Orders Tab -->
+            <div id="orders" class="tab-content">
+                <div class="header">
+                    <h2>Medical Orders</h2>
+                </div>
+                <div class="orders-container">
+                    <button class="btn btn-primary" onclick="showOrderForm()">
+                        <i class="fas fa-plus"></i> New Order
+                    </button>
+                    <div id="orders-list" class="orders-grid">
+                        <div class="placeholder-box">
+                            <i class="fas fa-inbox"></i>
+                            <p>No orders yet</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Reports Tab -->
+            <div id="reports" class="tab-content">
+                <div class="header">
+                    <h2>Reports & Analytics</h2>
+                </div>
+                <div class="reports-grid">
+                    <div class="report-card">
+                        <div class="report-icon">
+                            <i class="fas fa-users"></i>
+                        </div>
+                        <h3>Patient Demographics</h3>
+                        <p id="report-demo">Generate patient demographic reports</p>
+                        <button class="btn btn-secondary" onclick="generateReport('demographics')">
+                            <i class="fas fa-download"></i> Generate
+                        </button>
+                    </div>
+                    <div class="report-card">
+                        <div class="report-icon">
+                            <i class="fas fa-virus"></i>
+                        </div>
+                        <h3>Disease Distribution</h3>
+                        <p>Analysis of diagnosed diseases by category</p>
+                        <button class="btn btn-secondary" onclick="generateReport('diseases')">
+                            <i class="fas fa-download"></i> Generate
+                        </button>
+                    </div>
+                    <div class="report-card">
+                        <div class="report-icon">
+                            <i class="fas fa-chart-bar"></i>
+                        </div>
+                        <h3>Monthly Statistics</h3>
+                        <p>Monthly diagnosis and patient activity</p>
+                        <button class="btn btn-secondary" onclick="generateReport('monthly')">
+                            <i class="fas fa-download"></i> Generate
+                        </button>
+                    </div>
+                    <div class="report-card">
+                        <div class="report-icon">
+                            <i class="fas fa-exclamation-triangle"></i>
+                        </div>
+                        <h3>Risk Analysis</h3>
+                        <p>Critical and high-risk case analysis</p>
+                        <button class="btn btn-secondary" onclick="generateReport('risk')">
+                            <i class="fas fa-download"></i> Generate
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Admin Tab -->
+            <div id="admin" class="tab-content">
+                <div class="header">
+                    <h2>Administration</h2>
+                </div>
+                <div class="admin-grid">
+                    <div class="admin-section">
+                        <h3><i class="fas fa-database"></i> Database Management</h3>
+                        <div class="admin-buttons">
+                            <button class="btn btn-secondary" onclick="backupDatabase()">
+                                <i class="fas fa-download"></i> Backup Database
+                            </button>
+                            <button class="btn btn-secondary" onclick="optimizeDatabase()">
+                                <i class="fas fa-wrench"></i> Optimize Database
+                            </button>
+                        </div>
+                        <div id="db-status" class="status-box">
+                            <p>Database Status: <span class="status-ok">✓ Connected</span></p>
+                        </div>
+                    </div>
+
+                    <div class="admin-section">
+                        <h3><i class="fas fa-graduation-cap"></i> Model Management</h3>
+                        <div class="admin-buttons">
+                            <button class="btn btn-secondary" onclick="trainModel()">
+                                <i class="fas fa-brain"></i> Retrain Model
+                            </button>
+                            <button class="btn btn-secondary" onclick="viewModelStats()">
+                                <i class="fas fa-chart-pie"></i> Model Stats
+                            </button>
+                        </div>
+                        <div id="model-info" class="info-box">
+                            <p>Model Accuracy: 65% | Features: 378 | Classes: 726</p>
+                        </div>
+                    </div>
+
+                    <div class="admin-section">
+                        <h3><i class="fas fa-users-cog"></i> User Management</h3>
+                        <div class="admin-buttons">
+                            <button class="btn btn-secondary" onclick="manageUsers()">
+                                <i class="fas fa-user-tie"></i> Manage Users
+                            </button>
+                            <button class="btn btn-secondary" onclick="viewLogs()">
+                                <i class="fas fa-file-alt"></i> View Activity Logs
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="admin-section">
+                        <h3><i class="fas fa-shield-alt"></i> Security</h3>
+                        <div class="admin-buttons">
+                            <button class="btn btn-secondary" onclick="resetPasswords()">
+                                <i class="fas fa-key"></i> Password Reset
+                            </button>
+                            <button class="btn btn-secondary" onclick="viewAuditLog()">
+                                <i class="fas fa-list"></i> Audit Trail
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            </div>
+        </main>
+    </div>
+
+
+    <script src="js/app.js"></script>
+</body>
+</html>
