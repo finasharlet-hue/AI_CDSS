@@ -5,7 +5,7 @@ from datetime import datetime
 from . import diagnosis_bp
 from ..models import db, Patient, Diagnosis
 from ..ml_engine import get_engine
-from ..rag_integration import generate_clinical_report
+from ..rag_integration import generate_clinical_report, generate_clinical_report_info
 
 TREATMENTS = {
     "Malaria": {"treatment": "Immediate antimalarial therapy", "medication": "Artemisinin-based combination therapy (ACT)"},
@@ -48,33 +48,37 @@ def predict_diagnosis():
         if not top_predictions:
             return jsonify({'error': 'Could not generate predictions'}), 500
         
-        # Use the top prediction as primary diagnosis for storage
+        # Use RAG to get detailed treatment info for the primary (top) diagnosis
         primary_diagnosis = top_predictions[0]
         disease = primary_diagnosis['disease']
-        confidence = primary_diagnosis['confidence']
-        risk_level = primary_diagnosis['risk_level']
         
-        # Get treatment info for primary diagnosis
-        treatment_info = TREATMENTS.get(disease, {
-            "treatment": "Consult specialist",
-            "medication": "As prescribed"
-        })
+        # Fetch detailed info from RAG
+        rag_info = generate_clinical_report_info(disease)
         
-        # Save diagnosis to database
-        diagnosis = Diagnosis(
-            registration_id=data['registration_id'],
-            patient_name=patient.name,
-            disease=disease,
-            confidence=confidence,
-            risk_level=risk_level,
-            symptoms=data.get('symptoms'),
-            treatment_recommendation=treatment_info.get('treatment'),
-            medication=treatment_info.get('medication'),
-            clinical_notes=data.get('clinical_notes'),
-            diagnosis_date=datetime.utcnow()
-        )
+        # Get treatment info (either from RAG or fallback to hardcoded)
+        treatment_info = {
+            "treatment": rag_info.get('treatment', TREATMENTS.get(disease, {}).get('treatment', 'Consult specialist')),
+            "medication": rag_info.get('medication', TREATMENTS.get(disease, {}).get('medication', 'As prescribed'))
+        }
         
-        db.session.add(diagnosis)
+        # Save top 3 diagnoses to database for history
+        saved_records = []
+        for i, pred in enumerate(top_predictions[:3]):
+            diag_record = Diagnosis(
+                registration_id=data['registration_id'],
+                patient_name=patient.name,
+                disease=pred['disease'],
+                confidence=pred['confidence'],
+                risk_level=pred['risk_level'],
+                symptoms=data.get('symptoms'),
+                treatment_recommendation=treatment_info.get('treatment') if i == 0 else "See primary diagnosis",
+                medication=treatment_info.get('medication') if i == 0 else "See primary diagnosis",
+                clinical_notes=data.get('clinical_notes'),
+                diagnosis_date=datetime.utcnow()
+            )
+            db.session.add(diag_record)
+            saved_records.append(diag_record)
+            
         db.session.commit()
         
         # Return all top predictions to client
@@ -83,8 +87,9 @@ def predict_diagnosis():
             'differential_diagnoses': top_predictions[1:],  # All except the primary
             'all_predictions': top_predictions,  # All predictions
             'treatment': treatment_info,
-            'diagnosis_record': diagnosis.to_dict(),
-            'message': 'Diagnosis recorded successfully'
+            'rag_details': rag_info,
+            'diagnosis_record': saved_records[0].to_dict(),
+            'message': 'Diagnosis recorded successfully with RAG enhancement'
         }), 201
     
     except Exception as e:
@@ -227,11 +232,21 @@ def generate_report_pdf():
         
         patient_data = {
             "registration_id": patient.registration_id,
-            "first_name": patient.name.split()[0] if patient.name else "",
-            "last_name": " ".join(patient.name.split()[1:]) if len(patient.name.split()) > 1 else patient.name,
+            "first_name": patient.name.split()[0] if patient.name and ' ' in patient.name else patient.name,
+            "last_name": " ".join(patient.name.split()[1:]) if patient.name and ' ' in patient.name else "",
             "gender": patient.gender or "Not specified",
             "dob_display": patient.date_of_birth.strftime("%d %b %Y") if patient.date_of_birth else "",
-            "country": patient.address.split(",")[-1].strip() if patient.address else "Not specified",
+            "age": patient.age,
+            "nid": patient.nid or "N/A",
+            "phone": patient.phone or "N/A",
+            "email": patient.email or "N/A",
+            "address": patient.address or "N/A",
+            "emergency_contact": patient.emergency_contact or "N/A",
+            "insurance": patient.insurance or "N/A",
+            "blood_type": patient.blood_type or "N/A",
+            "allergies": patient.allergies or "None recorded",
+            "genetic_condition": patient.genetic_condition or "None recorded",
+            "past_diagnosis": patient.past_diagnosis or "None recorded",
             "clinician": "AI Clinical Support",
             "department": "Diagnostic AI",
             "facility": data.get('facility', 'CDSS Platform'),
@@ -253,8 +268,7 @@ def generate_report_pdf():
         return send_file(
             pdf_path,
             mimetype='application/pdf',
-            as_attachment=True,
-            download_name=os.path.basename(pdf_path)
+            as_attachment=False
         ), 200
     
     except Exception as e:

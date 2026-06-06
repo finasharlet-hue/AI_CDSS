@@ -1,39 +1,19 @@
 version: '3.8'
 
 services:
-  postgres:
-    image: postgres:15-alpine
-    container_name: cdss-postgres
-    environment:
-      POSTGRES_USER: cdss_user
-      POSTGRES_PASSWORD: cdss_password
-      POSTGRES_DB: cdss_db
-    ports:
-      - "5432:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U cdss_user"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
   flask:
     build: .
     container_name: cdss-flask
     environment:
       FLASK_ENV: production
-      DATABASE_URL: postgresql://cdss_user:cdss_password@postgres:5432/cdss_db
       SECRET_KEY: your-production-secret-key
     ports:
       - "5000:5000"
-    depends_on:
-      postgres:
-        condition: service_healthy
     volumes:
       - .:/app
       - /app/__pycache__
-    command: gunicorn --bind 0.0.0.0:5000 backend.app:create_app()
+      - ./instance:/app/instance
+    command: gunicorn --bind 0.0.0.0:5000 "backend.app:create_app()"
 
 volumes:
-  postgres_data:
+  # SQLite data is now persisted in the local 'instance' folder via the volume mount

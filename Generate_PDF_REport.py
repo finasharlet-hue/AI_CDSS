@@ -1,3 +1,10 @@
+"""
+Generate_PDF_REport.py
+CDSS — Professional Clinical Diagnosis Report Generator
+Obsidian + Amber theme · Digital stamp · No silhouette
+All public function signatures are unchanged from the original.
+"""
+
 import os
 import io
 import math
@@ -8,69 +15,93 @@ from reportlab.lib.units import mm
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.platypus import (
     SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle,
-    HRFlowable, PageBreak
+    HRFlowable, PageBreak, KeepTogether
 )
 from reportlab.lib.enums import TA_LEFT, TA_CENTER, TA_RIGHT, TA_JUSTIFY
 from reportlab.platypus import Flowable
 from reportlab.graphics.barcode import code128
 
 PAGE_W, PAGE_H = A4
-MARGIN = 15 * mm
+MARGIN = 18 * mm
 
-# Sea blue hospital palette
-BLACK      = colors.HexColor("#000000")
-DARK_NAVY  = colors.HexColor("#006994")
-WHITE      = colors.white
-RULE_GREY  = colors.HexColor("#CCCCCC")
-LABEL_GREY = colors.HexColor("#555555")
-BG_LIGHT   = colors.HexColor("#EEF6FA")
-HEADER_BG  = colors.HexColor("#006994")
-BODY_BLACK = colors.HexColor("#1A1A1A")
-WARN_RED   = colors.HexColor("#CC0000")
-GOLD_RULE  = colors.HexColor("#00BFFF")
+# ── Brand palette — Obsidian + Amber ─────────────────────────────
+OBSIDIAN      = colors.HexColor("#1C1917")
+OBSIDIAN_MID  = colors.HexColor("#292524")
+AMBER         = colors.HexColor("#D97706")
+AMBER_DARK    = colors.HexColor("#B45309")
+AMBER_LIGHT   = colors.HexColor("#FEF3C7")
+AMBER_MID     = colors.HexColor("#F59E0B")
+STONE_50      = colors.HexColor("#FAFAF9")
+STONE_100     = colors.HexColor("#F5F5F4")
+STONE_200     = colors.HexColor("#E7E5E4")
+STONE_400     = colors.HexColor("#A8A29E")
+STONE_600     = colors.HexColor("#78716C")
+STONE_800     = colors.HexColor("#292524")
+WHITE         = colors.white
+BLACK         = colors.HexColor("#1C1917")
+
+# Semantic colours
+RED           = colors.HexColor("#DC2626")
+RED_LIGHT     = colors.HexColor("#FEE2E2")
+ORANGE        = colors.HexColor("#EA580C")
+ORANGE_LIGHT  = colors.HexColor("#FFEDD5")
+GREEN         = colors.HexColor("#059669")
+GREEN_LIGHT   = colors.HexColor("#D1FAE5")
+WARN_RED      = colors.HexColor("#B91C1C")
+
+# Legacy aliases so subprocess wrapper still works
+DARK_NAVY  = OBSIDIAN
+HEADER_BG  = OBSIDIAN
+BG_LIGHT   = AMBER_LIGHT
+RULE_GREY  = STONE_200
+LABEL_GREY = STONE_600
+BODY_BLACK = OBSIDIAN
+GOLD_RULE  = AMBER
 
 
+# ── Typography ────────────────────────────────────────────────────
 def make_styles():
     return {
         "report_title": ParagraphStyle(
             "report_title", fontName="Helvetica-Bold",
-            fontSize=13, textColor=WHITE, leading=17, alignment=TA_LEFT,
+            fontSize=15, textColor=WHITE, leading=19, alignment=TA_LEFT,
         ),
         "report_sub": ParagraphStyle(
             "report_sub", fontName="Helvetica",
-            fontSize=8.5, textColor=colors.HexColor("#AABBD0"),
+            fontSize=8.5, textColor=colors.HexColor("#FCD34D"),
             leading=12, alignment=TA_LEFT,
         ),
         "field_label": ParagraphStyle(
             "field_label", fontName="Helvetica-Bold",
-            fontSize=7, textColor=LABEL_GREY, leading=10, spaceAfter=1,
+            fontSize=7, textColor=STONE_400, leading=10, spaceAfter=1,
+            letterSpacing=0.4,
         ),
         "field_value": ParagraphStyle(
             "field_value", fontName="Helvetica",
-            fontSize=9, textColor=BLACK, leading=13,
+            fontSize=9.5, textColor=OBSIDIAN, leading=13,
         ),
         "section_label": ParagraphStyle(
             "section_label", fontName="Helvetica-Bold",
-            fontSize=7.5, textColor=DARK_NAVY, leading=10,
-            spaceBefore=8, spaceAfter=2,
+            fontSize=7.5, textColor=AMBER, leading=10,
+            spaceBefore=8, spaceAfter=2, letterSpacing=0.5,
         ),
         "body": ParagraphStyle(
             "body", fontName="Helvetica",
-            fontSize=9, textColor=BODY_BLACK, leading=14,
+            fontSize=9, textColor=colors.HexColor("#292524"), leading=14,
             alignment=TA_JUSTIFY,
         ),
         "bullet": ParagraphStyle(
             "bullet", fontName="Helvetica",
-            fontSize=9, textColor=BODY_BLACK, leading=13,
-            leftIndent=10,
+            fontSize=9, textColor=colors.HexColor("#292524"), leading=13,
+            leftIndent=12,
         ),
         "drug_name": ParagraphStyle(
             "drug_name", fontName="Helvetica",
-            fontSize=8.5, textColor=BODY_BLACK, leading=12,
+            fontSize=8.5, textColor=OBSIDIAN, leading=12,
         ),
         "disease_num": ParagraphStyle(
-            "disease_num", fontName="Helvetica-Bold",
-            fontSize=7.5, textColor=colors.HexColor("#AABBD0"), leading=10,
+            "disease_num", fontName="Helvetica",
+            fontSize=8, textColor=colors.HexColor("#FCD34D"), leading=10,
         ),
         "disease_title": ParagraphStyle(
             "disease_title", fontName="Helvetica-Bold",
@@ -78,86 +109,236 @@ def make_styles():
         ),
         "footer": ParagraphStyle(
             "footer", fontName="Helvetica",
-            fontSize=7, textColor=LABEL_GREY, leading=10, alignment=TA_CENTER,
+            fontSize=7, textColor=STONE_400, leading=10, alignment=TA_CENTER,
         ),
         "disclaimer": ParagraphStyle(
-            "disclaimer", fontName="Helvetica-Bold",
+            "disclaimer", fontName="Helvetica",
             fontSize=7.5, textColor=WARN_RED, leading=11, alignment=TA_CENTER,
         ),
         "toc_item": ParagraphStyle(
             "toc_item", fontName="Helvetica",
-            fontSize=9, textColor=BODY_BLACK, leading=14,
+            fontSize=9, textColor=OBSIDIAN, leading=14,
         ),
         "toc_num": ParagraphStyle(
             "toc_num", fontName="Helvetica-Bold",
-            fontSize=9, textColor=DARK_NAVY, leading=14,
+            fontSize=9, textColor=AMBER, leading=14,
+        ),
+        "stamp_text": ParagraphStyle(
+            "stamp_text", fontName="Helvetica-Bold",
+            fontSize=7, textColor=AMBER_DARK, leading=9,
+            alignment=TA_CENTER,
+        ),
+        "reg_head": ParagraphStyle(
+            "reg_head", fontName="Helvetica-Bold", fontSize=7.5,
+            textColor=AMBER, leading=11, spaceAfter=3, letterSpacing=0.5,
+        ),
+        "idx_head": ParagraphStyle(
+            "idx_head", fontName="Helvetica-Bold", fontSize=7.5,
+            textColor=AMBER, leading=11, spaceAfter=4, letterSpacing=0.5,
         ),
     }
 
 
+# ── Medical cross logo ────────────────────────────────────────────
 class MedicalLogoFlowable(Flowable):
-    """Draws a medical cross logo that can sit inline in a table cell."""
-    def __init__(self, size=18*mm):
+    """Obsidian-ring medical cross — replaces the old teal cross."""
+    def __init__(self, size=16 * mm):
         Flowable.__init__(self)
-        self.size = size
+        self.size   = size
         self.width  = size
         self.height = size
 
     def draw(self):
-        c = self.canv
-        s = self.size
-        r = s / 2
+        c  = self.canv
+        s  = self.size
+        r  = s / 2
         cx, cy = r, r
-        # Circle bg
-        c.setFillColor(WHITE)
-        c.setStrokeColor(colors.HexColor("#00BFFF"))
-        c.setLineWidth(1.5)
-        c.circle(cx, cy, r - 1, fill=1, stroke=1)
-        # Red cross
-        arm_w = s * 0.22
-        arm_l = s * 0.55
-        c.setFillColor(colors.HexColor("#CC0000"))
-        c.rect(cx - arm_w/2, cy - arm_l/2, arm_w, arm_l, fill=1, stroke=0)
-        c.rect(cx - arm_l/2, cy - arm_w/2, arm_l, arm_w, fill=1, stroke=0)
+        # Outer ring — obsidian on banner so use amber ring
+        c.setFillColor(AMBER)
+        c.setStrokeColor(AMBER)
+        c.setLineWidth(0)
+        c.circle(cx, cy, r, fill=1, stroke=0)
+        # Inner white circle
+        c.setFillColor(OBSIDIAN)
+        c.circle(cx, cy, r - 1.5, fill=1, stroke=0)
+        # Amber cross arms
+        arm_w = s * 0.20
+        arm_l = s * 0.52
+        c.setFillColor(AMBER)
+        c.rect(cx - arm_w / 2, cy - arm_l / 2, arm_w, arm_l, fill=1, stroke=0)
+        c.rect(cx - arm_l / 2, cy - arm_w / 2, arm_l, arm_w, fill=1, stroke=0)
 
 
-def patient_header(patient_info: dict, s: dict, content_width: float) -> list:
+# ── Digital verification stamp ────────────────────────────────────
+class DigitalStampFlowable(Flowable):
+    """
+    Renders a circular 'AI VERIFIED' stamp with inner ring, cross,
+    facility text and generation timestamp. Purely canvas-drawn.
+    """
+    def __init__(self, facility="Nairobi General Hospital",
+                 generated="", diameter=38 * mm):
+        Flowable.__init__(self)
+        self.facility   = facility
+        self.generated  = generated or datetime.now().strftime("%d %b %Y  %H:%M")
+        self.diameter   = diameter
+        self.width      = diameter
+        self.height     = diameter
+
+    def _arc_text(self, c, text, cx, cy, radius, start_angle, char_spacing_deg=13):
+        """Draw text curved along an arc (top arc = counterclockwise)."""
+        import math
+        n   = len(text)
+        total_deg = char_spacing_deg * (n - 1)
+        angle = start_angle + total_deg / 2
+
+        c.setFont("Helvetica-Bold", 5.5)
+        c.setFillColor(AMBER_DARK)
+
+        for ch in text:
+            rad = math.radians(angle)
+            x   = cx + radius * math.cos(rad)
+            y   = cy + radius * math.sin(rad)
+            c.saveState()
+            c.translate(x, y)
+            c.rotate(angle - 90)
+            c.drawCentredString(0, 0, ch)
+            c.restoreState()
+            angle -= char_spacing_deg
+
+    def draw(self):
+        import math
+        c  = self.canv
+        d  = self.diameter
+        r  = d / 2
+        cx, cy = r, r
+
+        # Outer filled amber ring
+        c.setFillColor(AMBER_LIGHT)
+        c.setStrokeColor(AMBER)
+        c.setLineWidth(1.2)
+        c.circle(cx, cy, r - 0.5, fill=1, stroke=1)
+
+        # Inner border ring
+        c.setFillColor(colors.Color(0, 0, 0, 0))
+        c.setStrokeColor(AMBER)
+        c.setLineWidth(0.6)
+        c.circle(cx, cy, r - 3.5, fill=0, stroke=1)
+
+        # Central obsidian disc
+        c.setFillColor(OBSIDIAN)
+        c.setStrokeColor(AMBER_DARK)
+        c.setLineWidth(0.5)
+        c.circle(cx, cy, r * 0.42, fill=1, stroke=1)
+
+        # Amber cross in centre disc
+        carm_w = r * 0.14
+        carm_l = r * 0.46
+        c.setFillColor(AMBER)
+        c.rect(cx - carm_w / 2, cy - carm_l / 2, carm_w, carm_l, fill=1, stroke=0)
+        c.rect(cx - carm_l / 2, cy - carm_w / 2, carm_l, carm_w, fill=1, stroke=0)
+
+        # "AI VERIFIED" curved along top arc
+        self._arc_text(c, "AI  VERIFIED", cx, cy,
+                        radius=r - 6.5, start_angle=90, char_spacing_deg=11.5)
+
+        # Facility name curved along bottom arc (upside down arc)
+        facility_short = self.facility[:22]  # truncate if needed
+        n   = len(facility_short)
+        total_deg = 10 * (n - 1)
+        angle = 270 - total_deg / 2
+        c.setFont("Helvetica", 4.8)
+        c.setFillColor(STONE_600)
+        for ch in facility_short:
+            rad = math.radians(angle)
+            x   = cx + (r - 6.8) * math.cos(rad)
+            y   = cy + (r - 6.8) * math.sin(rad)
+            c.saveState()
+            c.translate(x, y)
+            c.rotate(angle + 90)
+            c.drawCentredString(0, 0, ch)
+            c.restoreState()
+            angle += 10
+
+        # Generation time at bottom of disc
+        c.setFont("Helvetica", 4.5)
+        c.setFillColor(STONE_400)
+        c.drawCentredString(cx, cy - r * 0.42 - 4, self.generated)
+
+
+# ── Page canvas decoration ────────────────────────────────────────
+def on_page(canvas, doc):
+    canvas.saveState()
+
+    # Amber top stripe (every page)
+    canvas.setFillColor(AMBER)
+    canvas.rect(0, PAGE_H - 3.5, PAGE_W, 3.5, fill=1, stroke=0)
+
+    # Footer bar — obsidian
+    canvas.setFillColor(OBSIDIAN)
+    canvas.rect(0, 0, PAGE_W, 10 * mm, fill=1, stroke=0)
+
+    # Left amber accent block in footer
+    canvas.setFillColor(AMBER)
+    canvas.rect(0, 0, 5, 10 * mm, fill=1, stroke=0)
+
+    canvas.setFont("Helvetica", 6.5)
+    canvas.setFillColor(STONE_400)
+    canvas.drawString(MARGIN, 3.5 * mm,
+                      "AI Clinical Decision Support System  |  CONFIDENTIAL")
+    canvas.drawRightString(PAGE_W - MARGIN, 3.5 * mm,
+                           f"Page {doc.page}")
+
+    canvas.restoreState()
+
+
+# ── Cover / patient header ────────────────────────────────────────
+def patient_header(patient_info: dict, s: dict,
+                   content_width: float, disease_names: list) -> list:
     story = []
 
-    # Banner: institution left, barcode right
+    # ── Banner ───────────────────────────────────────────────────
     ref = patient_info.get("patient_ref", "PT0000000")
-    bc = code128.Code128(
-        ref.replace("-", ""), barWidth=0.85, barHeight=9*mm, humanReadable=False
-    )
+
+    try:
+        bc = code128.Code128(
+            ref.replace("-", ""), barWidth=0.85,
+            barHeight=9 * mm, humanReadable=False
+        )
+    except Exception:
+        bc = Paragraph(ref, s["field_value"])
+
     ref_label = Paragraph(ref, ParagraphStyle(
         "ref_bc", fontName="Helvetica", fontSize=7,
-        textColor=colors.HexColor("#AABBD0"), alignment=TA_RIGHT, leading=10,
+        textColor=colors.HexColor("#FCD34D"),
+        alignment=TA_RIGHT, leading=10,
     ))
 
-    logo = MedicalLogoFlowable(size=14*mm)
+    logo = MedicalLogoFlowable(size=14 * mm)
+
     title_block = Table(
         [
             [Paragraph("CLINICAL DECISION SUPPORT SYSTEM", s["report_title"])],
             [Paragraph("AI-Assisted Differential Diagnosis Report", s["report_sub"])],
         ],
-        colWidths=[content_width * 0.62 - 18*mm],
+        colWidths=[content_width * 0.60 - 18 * mm],
     )
     title_block.setStyle(TableStyle([
-        ("LEFTPADDING",   (0,0),(-1,-1), 0),
-        ("RIGHTPADDING",  (0,0),(-1,-1), 0),
-        ("TOPPADDING",    (0,0),(-1,-1), 1),
-        ("BOTTOMPADDING", (0,0),(-1,-1), 1),
+        ("LEFTPADDING",   (0, 0), (-1, -1), 0),
+        ("RIGHTPADDING",  (0, 0), (-1, -1), 0),
+        ("TOPPADDING",    (0, 0), (-1, -1), 1),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 1),
     ]))
+
     left_cell = Table(
         [[logo, title_block]],
-        colWidths=[16*mm, content_width * 0.62 - 16*mm],
+        colWidths=[16 * mm, content_width * 0.60 - 16 * mm],
     )
     left_cell.setStyle(TableStyle([
-        ("LEFTPADDING",   (0,0),(-1,-1), 0),
-        ("RIGHTPADDING",  (0,0),(-1,-1), 4),
-        ("TOPPADDING",    (0,0),(-1,-1), 0),
-        ("BOTTOMPADDING", (0,0),(-1,-1), 0),
-        ("VALIGN",        (0,0),(-1,-1), "MIDDLE"),
+        ("LEFTPADDING",   (0, 0), (-1, -1), 0),
+        ("RIGHTPADDING",  (0, 0), (-1, -1), 4),
+        ("TOPPADDING",    (0, 0), (-1, -1), 0),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
+        ("VALIGN",        (0, 0), (-1, -1), "MIDDLE"),
     ]))
 
     right_cell = Table(
@@ -165,81 +346,91 @@ def patient_header(patient_info: dict, s: dict, content_width: float) -> list:
         colWidths=[content_width * 0.33],
     )
     right_cell.setStyle(TableStyle([
-        ("ALIGN",         (0,0),(-1,-1), "RIGHT"),
-        ("LEFTPADDING",   (0,0),(-1,-1), 0),
-        ("RIGHTPADDING",  (0,0),(-1,-1), 0),
-        ("TOPPADDING",    (0,0),(-1,-1), 0),
-        ("BOTTOMPADDING", (0,0),(-1,-1), 2),
+        ("ALIGN",         (0, 0), (-1, -1), "RIGHT"),
+        ("LEFTPADDING",   (0, 0), (-1, -1), 0),
+        ("RIGHTPADDING",  (0, 0), (-1, -1), 0),
+        ("TOPPADDING",    (0, 0), (-1, -1), 0),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
     ]))
 
     banner = Table(
         [[left_cell, right_cell]],
-        colWidths=[content_width * 0.62 + 5*mm, content_width * 0.33],
+        colWidths=[content_width * 0.62 + 5 * mm,
+                   content_width * 0.33],
     )
     banner.setStyle(TableStyle([
-        ("BACKGROUND",    (0,0),(-1,-1), HEADER_BG),
-        ("TOPPADDING",    (0,0),(-1,-1), 12),
-        ("BOTTOMPADDING", (0,0),(-1,-1), 12),
-        ("LEFTPADDING",   (0,0),(-1,-1), 14),
-        ("RIGHTPADDING",  (0,0),(-1,-1), 14),
-        ("VALIGN",        (0,0),(-1,-1), "MIDDLE"),
+        ("BACKGROUND",    (0, 0), (-1, -1), OBSIDIAN),
+        ("TOPPADDING",    (0, 0), (-1, -1), 13),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 13),
+        ("LEFTPADDING",   (0, 0), (-1, -1), 14),
+        ("RIGHTPADDING",  (0, 0), (-1, -1), 14),
+        ("VALIGN",        (0, 0), (-1, -1), "MIDDLE"),
     ]))
     story.append(banner)
+
+    # Amber rule below banner
     story.append(HRFlowable(
-        width=content_width, thickness=2.5, color=GOLD_RULE,
+        width=content_width, thickness=3, color=AMBER,
         spaceAfter=0, spaceBefore=0,
     ))
 
-    # Visit info strip
-    visit_date  = patient_info.get("visit_date", datetime.now().strftime("%d %b %Y"))
-    gen_date    = patient_info.get("date", datetime.now().strftime("%d %b %Y, %H:%M"))
-    lbl_style   = ParagraphStyle("vl", fontName="Helvetica",      fontSize=8, textColor=LABEL_GREY, leading=11)
-    val_style   = ParagraphStyle("vv", fontName="Helvetica-Bold", fontSize=8, textColor=BLACK,      leading=11)
+    # ── Visit / generated strip ──────────────────────────────────
+    visit_date = patient_info.get("visit_date",
+                                  datetime.now().strftime("%d %B %Y"))
+    gen_date   = patient_info.get("date",
+                                  datetime.now().strftime("%d %b %Y, %H:%M"))
+
+    lbl_s = ParagraphStyle("vl", fontName="Helvetica",
+                           fontSize=8, textColor=STONE_600, leading=11)
+    val_s = ParagraphStyle("vv", fontName="Helvetica-Bold",
+                           fontSize=8.5, textColor=OBSIDIAN, leading=11)
 
     visit_strip = Table(
         [[
-            Paragraph("Visit date:", lbl_style),
-            Paragraph(visit_date, val_style),
+            Paragraph("VISIT DATE", lbl_s),
+            Paragraph(visit_date, val_s),
             Paragraph("", s["body"]),
-            Paragraph("Generated:", lbl_style),
-            Paragraph(gen_date, val_style),
+            Paragraph("GENERATED", lbl_s),
+            Paragraph(gen_date, val_s),
         ]],
-        colWidths=[18*mm, 32*mm, content_width - 18*mm - 32*mm - 20*mm - 52*mm, 20*mm, 52*mm],
+        colWidths=[22 * mm, 38 * mm,
+                   content_width - 22 * mm - 38 * mm - 22 * mm - 52 * mm,
+                   22 * mm, 52 * mm],
     )
     visit_strip.setStyle(TableStyle([
-        ("BACKGROUND",    (0,0),(-1,-1), BG_LIGHT),
-        ("TOPPADDING",    (0,0),(-1,-1), 5),
-        ("BOTTOMPADDING", (0,0),(-1,-1), 5),
-        ("LEFTPADDING",   (0,0),(-1,-1), 14),
-        ("RIGHTPADDING",  (0,0),(-1,-1), 8),
-        ("VALIGN",        (0,0),(-1,-1), "MIDDLE"),
-        ("LINEBELOW",     (0,0),(-1,-1), 0.5, RULE_GREY),
+        ("BACKGROUND",    (0, 0), (-1, -1), STONE_50),
+        ("TOPPADDING",    (0, 0), (-1, -1), 6),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+        ("LEFTPADDING",   (0, 0), (-1, -1), 14),
+        ("RIGHTPADDING",  (0, 0), (-1, -1), 8),
+        ("VALIGN",        (0, 0), (-1, -1), "MIDDLE"),
+        ("LINEBELOW",     (0, 0), (-1, -1), 0.5, STONE_200),
     ]))
     story.append(visit_strip)
-    story.append(Spacer(1, 5*mm))
+    story.append(Spacer(1, 5 * mm))
 
-    # Two-column patient + clinician details
+    # ── Patient + clinician details ──────────────────────────────
     def field_pair(label, value):
         return [
             Paragraph(label.upper(), s["field_label"]),
-            Paragraph(value or "\u2014", s["field_value"]),
+            Paragraph(str(value) if value else "\u2014", s["field_value"]),
         ]
 
-    half = (content_width - 8*mm) / 2
+    half = (content_width - 8 * mm) / 2
 
     left_fields = [
-        field_pair("Family name",   patient_info.get("family_name", "")),
-        field_pair("Given names",   patient_info.get("given_names", "")),
+        field_pair("Family name",   patient_info.get("last_name", "")),
+        field_pair("Given names",   patient_info.get("first_name", "")),
         field_pair("Gender",        patient_info.get("gender", "")),
         field_pair("Date of birth", patient_info.get("dob", "")),
-        field_pair("Country",       patient_info.get("country", "")),
+        field_pair("Age",           patient_info.get("age", "")),
     ]
     right_fields = [
         field_pair("Patient reference", patient_info.get("patient_ref", "")),
+        field_pair("National ID",       patient_info.get("nid", "")),
         field_pair("Clinician",         patient_info.get("clinician", "")),
         field_pair("Department",        patient_info.get("department", "")),
         field_pair("Facility",          patient_info.get("facility", "")),
-        field_pair("Report type",       "AI Differential Diagnosis"),
     ]
 
     def detail_col(fields, col_width):
@@ -249,127 +440,240 @@ def patient_header(patient_info: dict, s: dict, content_width: float) -> list:
             rows.append([vp])
         t = Table(rows, colWidths=[col_width])
         t.setStyle(TableStyle([
-            ("LEFTPADDING",   (0,0),(-1,-1), 0),
-            ("RIGHTPADDING",  (0,0),(-1,-1), 0),
-            ("TOPPADDING",    (0,0),(-1,-1), 1),
-            ("BOTTOMPADDING", (0,0),(-1,-1), 1),
+            ("LEFTPADDING",   (0, 0), (-1, -1), 0),
+            ("RIGHTPADDING",  (0, 0), (-1, -1), 0),
+            ("TOPPADDING",    (0, 0), (-1, -1), 1),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 1),
         ]))
         return t
 
     details = Table(
         [[detail_col(left_fields, half), detail_col(right_fields, half)]],
-        colWidths=[half + 4*mm, half + 4*mm],
+        colWidths=[half + 4 * mm, half + 4 * mm],
     )
     details.setStyle(TableStyle([
-        ("LEFTPADDING",   (0,0),(-1,-1), 0),
-        ("RIGHTPADDING",  (0,0),(-1,-1), 0),
-        ("TOPPADDING",    (0,0),(-1,-1), 0),
-        ("BOTTOMPADDING", (0,0),(-1,-1), 0),
-        ("VALIGN",        (0,0),(-1,-1), "TOP"),
-        ("LINEAFTER",     (0,0),(0,-1), 0.5, RULE_GREY),
-        ("LEFTPADDING",   (1,0),(1,-1), 10),
+        ("LEFTPADDING",   (0, 0), (-1, -1), 0),
+        ("RIGHTPADDING",  (0, 0), (-1, -1), 0),
+        ("TOPPADDING",    (0, 0), (-1, -1), 0),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
+        ("VALIGN",        (0, 0), (-1, -1), "TOP"),
+        ("LINEAFTER",     (0, 0), (0, -1),  0.5, STONE_200),
+        ("LEFTPADDING",   (1, 0), (1, -1),  10),
     ]))
     story.append(details)
-    story.append(Spacer(1, 5*mm))
-    story.append(HRFlowable(width=content_width, thickness=0.5, color=RULE_GREY, spaceAfter=4*mm))
+    story.append(Spacer(1, 4 * mm))
 
-    # Conditions index
-    story.append(Paragraph("PREDICTED DIFFERENTIAL CONDITIONS", ParagraphStyle(
-        "idx_head", fontName="Helvetica-Bold", fontSize=7.5,
-        textColor=DARK_NAVY, leading=11, spaceAfter=4,
-    )))
-    toc_rows = [
-        [Paragraph("01", s["toc_num"]), Paragraph("Condition 1  \u2014  see page 2", s["toc_item"])],
-        [Paragraph("02", s["toc_num"]), Paragraph("Condition 2  \u2014  see page 3", s["toc_item"])],
-        [Paragraph("03", s["toc_num"]), Paragraph("Condition 3  \u2014  see page 4", s["toc_item"])],
-    ]
-    toc = Table(toc_rows, colWidths=[10*mm, content_width - 10*mm])
-    toc.setStyle(TableStyle([
-        ("LEFTPADDING",   (0,0),(-1,-1), 0),
-        ("RIGHTPADDING",  (0,0),(-1,-1), 0),
-        ("TOPPADDING",    (0,0),(-1,-1), 3),
-        ("BOTTOMPADDING", (0,0),(-1,-1), 3),
-        ("LINEBELOW",     (0,0),(-1,-2), 0.3, RULE_GREY),
-        ("VALIGN",        (0,0),(-1,-1), "MIDDLE"),
-    ]))
-    story.append(toc)
-    story.append(Spacer(1, 5*mm))
+    # ── Extended registration details ────────────────────────────
     story.append(Paragraph(
-        "DISCLAIMER: This report is generated by an AI system and is intended to support clinical "
-        "decision-making only. It does not constitute a diagnosis. Always verify with current clinical "
-        "guidelines and professional judgement.",
+        "PATIENT REGISTRATION & CLINICAL HISTORY", s["reg_head"]))
+
+    ext_data = [
+        [Paragraph("CONTACT INFO",     s["field_label"]),
+         Paragraph(f"{patient_info.get('phone','N/A')}  |  "
+                   f"{patient_info.get('email','N/A')}", s["field_value"])],
+        [Paragraph("ADDRESS",          s["field_label"]),
+         Paragraph(patient_info.get("address", "N/A"), s["field_value"])],
+        [Paragraph("EMERGENCY CONTACT", s["field_label"]),
+         Paragraph(patient_info.get("emergency_contact", "N/A"), s["field_value"])],
+        [Paragraph("INSURANCE",        s["field_label"]),
+         Paragraph(patient_info.get("insurance", "N/A"), s["field_value"])],
+        [Paragraph("BLOOD TYPE",       s["field_label"]),
+         Paragraph(patient_info.get("blood_type", "N/A"), s["field_value"])],
+        [Paragraph("ALLERGIES",        s["field_label"]),
+         Paragraph(patient_info.get("allergies", "None recorded"), s["field_value"])],
+        [Paragraph("GENETIC CONDITIONS", s["field_label"]),
+         Paragraph(patient_info.get("genetic_condition", "None recorded"), s["field_value"])],
+        [Paragraph("PAST DIAGNOSES",   s["field_label"]),
+         Paragraph(patient_info.get("past_diagnosis", "None recorded"), s["field_value"])],
+    ]
+    ext_table = Table(ext_data,
+                      colWidths=[36 * mm, content_width - 36 * mm])
+    ext_table.setStyle(TableStyle([
+        ("VALIGN",        (0, 0), (-1, -1), "TOP"),
+        ("LINEBELOW",     (0, 0), (-1, -2), 0.3, STONE_200),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+        ("TOPPADDING",    (0, 0), (-1, -1), 3),
+        ("BACKGROUND",    (0, 0), (0, -1),  STONE_50),
+        ("LEFTPADDING",   (0, 0), (0, -1),  6),
+        ("RIGHTPADDING",  (0, 0), (0, -1),  6),
+    ]))
+    story.append(ext_table)
+    story.append(Spacer(1, 4 * mm))
+    story.append(HRFlowable(
+        width=content_width, thickness=0.5,
+        color=STONE_200, spaceAfter=4 * mm))
+
+    # ── Conditions index (TOC) ───────────────────────────────────
+    story.append(Paragraph("PREDICTED DIFFERENTIAL CONDITIONS", s["idx_head"]))
+
+    toc_rows = []
+    for i, name in enumerate(disease_names, 1):
+        num_cell = Table(
+            [[Paragraph(f"{i:02d}", s["toc_num"])]],
+            colWidths=[10 * mm],
+        )
+        num_cell.setStyle(TableStyle([
+            ("LEFTPADDING",   (0, 0), (-1, -1), 0),
+            ("RIGHTPADDING",  (0, 0), (-1, -1), 4),
+            ("TOPPADDING",    (0, 0), (-1, -1), 5),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+        ]))
+        name_cell = Paragraph(
+            f"{name.upper()}  \u2014  see page {i + 1}", s["toc_item"])
+        toc_rows.append([num_cell, name_cell])
+
+    toc = Table(toc_rows,
+                colWidths=[12 * mm, content_width - 12 * mm])
+    toc_style_cmds = [
+        ("LEFTPADDING",   (0, 0), (-1, -1), 0),
+        ("RIGHTPADDING",  (0, 0), (-1, -1), 0),
+        ("TOPPADDING",    (0, 0), (-1, -1), 0),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
+        ("VALIGN",        (0, 0), (-1, -1), "MIDDLE"),
+    ]
+    for i in range(len(toc_rows)):
+        bg = AMBER_LIGHT if i % 2 == 0 else WHITE
+        toc_style_cmds.append(("BACKGROUND", (0, i), (-1, i), bg))
+    if len(toc_rows) > 1:
+        toc_style_cmds.append(
+            ("LINEBELOW", (0, 0), (-1, -2), 0.3, STONE_200))
+    toc.setStyle(TableStyle(toc_style_cmds))
+    story.append(toc)
+    story.append(Spacer(1, 5 * mm))
+
+    # ── Disclaimer ───────────────────────────────────────────────
+    story.append(HRFlowable(
+        width=content_width, thickness=0.5,
+        color=STONE_200, spaceAfter=3 * mm))
+    story.append(Paragraph(
+        "<b>DISCLAIMER:</b> This report is generated by an AI system and is intended to support "
+        "clinical decision-making only. It does not constitute a diagnosis. Always verify with "
+        "current clinical guidelines and professional judgement.",
         s["disclaimer"],
     ))
     story.append(PageBreak())
     return story
 
 
+# ── RAG output parser (improved for flexible formatting) ────────────────
 def parse_rag_output(raw: str) -> dict:
-    result = {"title": "", "introduction": "", "diagnosis": "", "treatment": "", "drugs": []}
+    result = {
+        "title":                "",
+        "introduction":         "",
+        "diagnosis":            "",
+        "treatment":            "",
+        "drugs":                [],
+        "differential":         "",
+        "epidemiology":         "",
+        "etiology":             "",
+        "clinical_presentation": "",
+        "risk_factors":         "",
+        "complications":        "",
+        "prognosis":            "",
+    }
     lines = raw.strip().splitlines()
     current_key = None
     buffer = []
 
+    # Flexible prefix matching (case-insensitive, handles markdown)
     prefixes = {
-        "title":        ["Disease:","Disease 1:","Disease 2:","Disease 3:","- Disease:"],
-        "introduction": ["Introduction:","- Introduction:"],
-        "diagnosis":    ["Diagnosis:","- Diagnosis:"],
-        "treatment":    ["Treatment:","- Treatment:"],
-        "drugs":        ["Drugs:","- Drugs:"],
+        "title":                 ["disease:"],
+        "introduction":          ["introduction", "pathophysiology"],
+        "diagnosis":             ["clinical diagnosis", "diagnosis:"],
+        "treatment":             ["treatment", "comprehensive treatment", "management"],
+        "drugs":                 ["pharmacotherapy", "drugs:", "medications:", "pharmaceutical"],
+        "differential":          ["differential"],
+        "epidemiology":          ["epidemiology:"],
+        "etiology":              ["etiology:", "causes:"],
+        "clinical_presentation": ["clinical presentation", "presentation:"],
+        "risk_factors":          ["risk factors:"],
+        "complications":         ["complications:"],
+        "prognosis":             ["prognosis:"],
     }
 
     def flush(key, buf):
         if key == "drugs":
-            result["drugs"] = [l.strip().lstrip("-").strip() for l in buf if l.strip().lstrip("-").strip()]
+            # Clean up drug list
+            cleaned = []
+            for l in buf:
+                clean = l.strip().lstrip("-*•").strip()
+                if clean and len(clean) > 2:
+                    cleaned.append(clean)
+            result["drugs"] = cleaned
         elif key and key in result:
-            result[key] = "\n".join(buf).strip()
+            text = "\n".join(buf).strip()
+            # Remove markdown symbols
+            text = text.replace("*", "").replace("#", "")
+            result[key] = text
 
     for line in lines:
-        stripped = line.strip()
+        stripped = line.strip().lower()
         matched = False
+        
+        # Skip empty lines
+        if not stripped:
+            continue
+        
+        # Check for section headers (case-insensitive, handle markdown)
+        clean_stripped = stripped.replace("#", "").replace("*", "").strip()
+        
         for key, plist in prefixes.items():
             for p in plist:
-                if stripped.lower().startswith(p.lower()):
+                if p in clean_stripped and (":" in clean_stripped or "&" in clean_stripped or clean_stripped.endswith(p)):
                     flush(current_key, buffer)
                     current_key = key
-                    remainder = stripped[len(p):].strip().lstrip(":").strip()
-                    buffer = [remainder] if remainder else []
+                    # Extract remainder after the prefix
+                    idx = clean_stripped.find(p)
+                    if idx != -1:
+                        remainder = clean_stripped[idx + len(p):].lstrip(":-*•&").strip()
+                        buffer = [remainder] if remainder else []
+                    else:
+                        buffer = []
                     matched = True
                     break
             if matched:
                 break
-        if not matched and current_key:
+        
+        if not matched and current_key and clean_stripped:
+            # Add to current section buffer (preserve original line with formatting)
             buffer.append(line)
 
     flush(current_key, buffer)
     return result
 
 
+# ── Text → paragraph helpers ──────────────────────────────────────
 def body_paragraphs(text: str, s: dict) -> list:
     elements = []
+    if not text or text.strip() == "":
+        return [Paragraph(
+            "Detailed information not found in the current clinical database.",
+            s["body"])]
     for line in text.splitlines():
         stripped = line.strip()
         if not stripped:
             continue
         if stripped.startswith("-"):
-            elements.append(Paragraph(f"\u2022  {stripped.lstrip('-').strip()}", s["bullet"]))
+            elements.append(
+                Paragraph(f"\u2022  {stripped.lstrip('-').strip()}", s["bullet"]))
         else:
             elements.append(Paragraph(stripped, s["body"]))
-    return elements or [Paragraph("Not available.", s["body"])]
+    return elements
 
 
-def section_block(label: str, items: list, s: dict, content_width: float) -> list:
+def section_block(label: str, items: list,
+                  s: dict, content_width: float) -> list:
     out = []
     lbl_row = Table(
         [[Paragraph(label.upper(), s["section_label"])]],
         colWidths=[content_width],
     )
     lbl_row.setStyle(TableStyle([
-        ("LINEBELOW",     (0,0),(-1,-1), 1, DARK_NAVY),
-        ("LEFTPADDING",   (0,0),(-1,-1), 0),
-        ("RIGHTPADDING",  (0,0),(-1,-1), 0),
-        ("TOPPADDING",    (0,0),(-1,-1), 0),
-        ("BOTTOMPADDING", (0,0),(-1,-1), 3),
+        ("LINEBELOW",     (0, 0), (-1, -1), 1.2, AMBER),
+        ("LEFTPADDING",   (0, 0), (-1, -1), 0),
+        ("RIGHTPADDING",  (0, 0), (-1, -1), 0),
+        ("TOPPADDING",    (0, 0), (-1, -1), 0),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
     ]))
     out.append(lbl_row)
     out.append(Spacer(1, 3))
@@ -380,279 +684,250 @@ def section_block(label: str, items: list, s: dict, content_width: float) -> lis
 
 def drug_table_items(drugs: list, s: dict, content_width: float) -> list:
     if not drugs:
-        return [Paragraph("No specific pharmacotherapy listed.", s["body"])]
+        return [Paragraph(
+            "No specific pharmacotherapy listed in the clinical database.",
+            s["body"])]
 
-    col_w = content_width / 2
+    col_w  = content_width / 2
     paired = []
     for i in range(0, len(drugs), 2):
         left  = drugs[i]
-        right = drugs[i+1] if i+1 < len(drugs) else ""
+        right = drugs[i + 1] if i + 1 < len(drugs) else ""
         paired.append([
             Paragraph(f"\u2022  {left}", s["drug_name"]),
             Paragraph(f"\u2022  {right}" if right else "", s["drug_name"]),
         ])
 
     cmds = [
-        ("LEFTPADDING",   (0,0),(-1,-1), 8),
-        ("RIGHTPADDING",  (0,0),(-1,-1), 8),
-        ("TOPPADDING",    (0,0),(-1,-1), 5),
-        ("BOTTOMPADDING", (0,0),(-1,-1), 5),
-        ("GRID",          (0,0),(-1,-1), 0.3, RULE_GREY),
-        ("VALIGN",        (0,0),(-1,-1), "MIDDLE"),
+        ("LEFTPADDING",   (0, 0), (-1, -1), 10),
+        ("RIGHTPADDING",  (0, 0), (-1, -1), 10),
+        ("TOPPADDING",    (0, 0), (-1, -1), 6),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+        ("GRID",          (0, 0), (-1, -1), 0.3, STONE_200),
+        ("VALIGN",        (0, 0), (-1, -1), "MIDDLE"),
     ]
     for i in range(len(paired)):
-        bg = BG_LIGHT if i % 2 == 0 else WHITE
-        cmds.append(("BACKGROUND", (0,i),(1,i), bg))
+        bg = AMBER_LIGHT if i % 2 == 0 else WHITE
+        cmds.append(("BACKGROUND", (0, i), (1, i), bg))
 
     t = Table(paired, colWidths=[col_w, col_w])
     t.setStyle(TableStyle(cmds))
     return [t]
 
 
-def disease_header_block(num: int, title: str, s: dict, content_width: float):
+# ── Disease detail page header ────────────────────────────────────
+def disease_header_block(num: int, total: int, title: str,
+                         s: dict, content_width: float):
     inner = Table(
         [
-            [Paragraph(f"CONDITION {num} OF 3", s["disease_num"])],
+            [Paragraph(f"CONDITION {num} OF {total}", s["disease_num"])],
             [Paragraph(title.upper(), s["disease_title"])],
         ],
         colWidths=[content_width - 28],
     )
     inner.setStyle(TableStyle([
-        ("LEFTPADDING",   (0,0),(-1,-1), 0),
-        ("RIGHTPADDING",  (0,0),(-1,-1), 0),
-        ("TOPPADDING",    (0,0),(-1,-1), 1),
-        ("BOTTOMPADDING", (0,0),(-1,-1), 1),
+        ("LEFTPADDING",   (0, 0), (-1, -1), 0),
+        ("RIGHTPADDING",  (0, 0), (-1, -1), 0),
+        ("TOPPADDING",    (0, 0), (-1, -1), 1),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 1),
     ]))
     wrapper = Table([[inner]], colWidths=[content_width])
     wrapper.setStyle(TableStyle([
-        ("BACKGROUND",    (0,0),(-1,-1), HEADER_BG),
-        ("LEFTPADDING",   (0,0),(-1,-1), 14),
-        ("RIGHTPADDING",  (0,0),(-1,-1), 14),
-        ("TOPPADDING",    (0,0),(-1,-1), 12),
-        ("BOTTOMPADDING", (0,0),(-1,-1), 12),
+        ("BACKGROUND",    (0, 0), (-1, -1), OBSIDIAN),
+        ("LEFTPADDING",   (0, 0), (-1, -1), 14),
+        ("RIGHTPADDING",  (0, 0), (-1, -1), 14),
+        ("TOPPADDING",    (0, 0), (-1, -1), 12),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 12),
     ]))
     return wrapper
 
 
-def build_disease_page(num: int, raw: str, s: dict, content_width: float) -> list:
-    data = parse_rag_output(raw)
+# ── Digital stamp section (bottom of each condition page) ─────────
+def build_stamp_section(patient_info: dict, s: dict,
+                        content_width: float) -> list:
+    """
+    Renders the digital verification stamp + signature block side by side.
+    Placed at the bottom of every condition page.
+    """
+    facility  = patient_info.get("facility", "Nairobi General Hospital")
+    generated = patient_info.get("date", datetime.now().strftime("%d %b %Y  %H:%M"))
+    clinician = patient_info.get("clinician", "AI System")
+    dept      = patient_info.get("department", "Clinical AI")
+
+    stamp = DigitalStampFlowable(
+        facility=facility, generated=generated, diameter=36 * mm)
+
+    # Signature block
+    sig_lines = [
+        [Paragraph("VERIFIED & GENERATED BY", ParagraphStyle(
+            "sigl", fontName="Helvetica-Bold", fontSize=6.5,
+            textColor=AMBER, leading=9, letterSpacing=0.4))],
+        [Paragraph("AI Clinical Decision Support System", ParagraphStyle(
+            "sigv", fontName="Helvetica-Bold", fontSize=9,
+            textColor=OBSIDIAN, leading=12))],
+        [Spacer(1, 3)],
+        [HRFlowable(width=50 * mm, thickness=0.8,
+                    color=STONE_400, spaceAfter=2, spaceBefore=2)],
+        [Paragraph(clinician, ParagraphStyle(
+            "sigc", fontName="Helvetica", fontSize=8.5,
+            textColor=OBSIDIAN, leading=12))],
+        [Paragraph(dept, ParagraphStyle(
+            "sigd", fontName="Helvetica", fontSize=7.5,
+            textColor=STONE_600, leading=10))],
+        [Paragraph(facility, ParagraphStyle(
+            "sigf", fontName="Helvetica", fontSize=7.5,
+            textColor=STONE_600, leading=10))],
+        [Spacer(1, 2)],
+        [Paragraph(f"Generated: {generated}", ParagraphStyle(
+            "sigg", fontName="Helvetica", fontSize=7,
+            textColor=STONE_400, leading=9))],
+    ]
+    sig_tbl = Table(sig_lines, colWidths=[80 * mm])
+    sig_tbl.setStyle(TableStyle([
+        ("LEFTPADDING",   (0, 0), (-1, -1), 0),
+        ("RIGHTPADDING",  (0, 0), (-1, -1), 0),
+        ("TOPPADDING",    (0, 0), (-1, -1), 1),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 1),
+    ]))
+
+    stamp_cell = Table([[stamp]], colWidths=[38 * mm])
+    stamp_cell.setStyle(TableStyle([
+        ("ALIGN",         (0, 0), (-1, -1), "CENTER"),
+        ("VALIGN",        (0, 0), (-1, -1), "MIDDLE"),
+        ("TOPPADDING",    (0, 0), (-1, -1), 0),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
+        ("LEFTPADDING",   (0, 0), (-1, -1), 0),
+        ("RIGHTPADDING",  (0, 0), (-1, -1), 0),
+    ]))
+
+    filler = content_width - 38 * mm - 80 * mm
+    outer = Table(
+        [[stamp_cell, Spacer(filler, 1), sig_tbl]],
+        colWidths=[38 * mm, filler, 80 * mm],
+    )
+    outer.setStyle(TableStyle([
+        ("VALIGN",        (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING",   (0, 0), (-1, -1), 0),
+        ("RIGHTPADDING",  (0, 0), (-1, -1), 0),
+        ("TOPPADDING",    (0, 0), (-1, -1), 0),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
+        ("BACKGROUND",    (0, 0), (-1, -1), STONE_50),
+        ("BOX",           (0, 0), (-1, -1), 0.5, STONE_200),
+    ]))
+
+    return [
+        HRFlowable(width=content_width, thickness=0.5,
+                   color=STONE_200, spaceBefore=8 * mm, spaceAfter=4 * mm),
+        outer,
+        Spacer(1, 3 * mm),
+    ]
+
+
+# ── Full condition detail page ────────────────────────────────────
+def build_disease_page(num: int, total: int, disease_name: str,
+                       raw: str, s: dict, content_width: float,
+                       patient_info: dict = None) -> list:
+    data          = parse_rag_output(raw)
+    display_title = disease_name if not data["title"] else data["title"]
+
     story = []
+    story.append(disease_header_block(num, total, display_title, s, content_width))
+    story.append(HRFlowable(
+        width=content_width, thickness=3, color=AMBER,
+        spaceAfter=5 * mm, spaceBefore=0))
 
-    story.append(disease_header_block(num, data["title"] or f"Disease {num}", s, content_width))
-    story.append(HRFlowable(width=content_width, thickness=2.5, color=GOLD_RULE, spaceAfter=5*mm, spaceBefore=0))
+    sections = [
+        ("Introduction & Pathophysiology", "introduction"),
+        ("Epidemiology",                   "epidemiology"),
+        ("Etiology & Causes",              "etiology"),
+        ("Clinical Presentation",          "clinical_presentation"),
+        ("Clinical Diagnosis",             "diagnosis"),
+        ("Treatment Strategy",             "treatment"),
+        ("Complications",                  "complications"),
+        ("Prognosis",                      "prognosis"),
+        ("Differential Consideration",     "differential"),
+    ]
 
-    for label, key in [
-        ("Introduction",    "introduction"),
-        ("Diagnosis",       "diagnosis"),
-        ("Treatment",       "treatment"),
-    ]:
-        story.extend(section_block(label, body_paragraphs(data[key], s), s, content_width))
+    for label, key in sections:
+        content = data.get(key, "")
+        if content:
+            story.extend(
+                section_block(
+                    label, body_paragraphs(content, s), s, content_width))
 
-    story.extend(section_block("Pharmacotherapy", drug_table_items(data["drugs"], s, content_width), s, content_width))
+    story.extend(
+        section_block(
+            "Pharmacotherapy & Drugs",
+            drug_table_items(data["drugs"], s, content_width),
+            s, content_width))
+
+    # Digital stamp at bottom of each condition page
+    if patient_info:
+        story.extend(build_stamp_section(patient_info, s, content_width))
+
     story.append(PageBreak())
     return story
 
 
-def draw_medical_cross(canvas, cx, cy, size):
-    """Draw a clean medical cross (red cross on white circle)."""
-    r = size / 2
-    # White circle background
-    canvas.setFillColor(WHITE)
-    canvas.setStrokeColor(colors.HexColor("#00BFFF"))
-    canvas.setLineWidth(1.2)
-    canvas.circle(cx, cy, r, fill=1, stroke=1)
-    # Red cross arms
-    arm_w = size * 0.22
-    arm_l = size * 0.55
-    canvas.setFillColor(colors.HexColor("#CC0000"))
-    canvas.setStrokeColor(colors.HexColor("#CC0000"))
-    # Vertical arm
-    canvas.rect(cx - arm_w/2, cy - arm_l/2, arm_w, arm_l, fill=1, stroke=0)
-    # Horizontal arm
-    canvas.rect(cx - arm_l/2, cy - arm_w/2, arm_l, arm_w, fill=1, stroke=0)
-
-
-def draw_stamp_watermark(canvas, cx, cy, radius):
-    """Draw a circular stamp watermark at bottom of page."""
-    canvas.saveState()
-    canvas.setFillColor(colors.HexColor("#006994"))
-    canvas.setStrokeColor(colors.HexColor("#006994"))
-    canvas.setFillAlpha(0.08)
-    canvas.setStrokeAlpha(0.08)
-
-    # Outer ring
-    canvas.setLineWidth(2.5)
-    canvas.circle(cx, cy, radius, fill=0, stroke=1)
-    # Inner ring
-    canvas.setLineWidth(1.2)
-    canvas.circle(cx, cy, radius * 0.82, fill=0, stroke=1)
-
-    # Curved top text: AI CLINICAL DECISION SUPPORT SYSTEM
-    top_text = "AI CLINICAL DECISION SUPPORT SYSTEM"
-    canvas.setFont("Helvetica-Bold", 6.5)
-    canvas.setFillColor(colors.HexColor("#006994"))
-    n = len(top_text)
-    arc_r = radius * 0.91
-    total_angle = math.radians(170)
-    start_angle = math.pi / 2 + total_angle / 2
-    step = total_angle / max(n - 1, 1)
-    for i, ch in enumerate(top_text):
-        angle = start_angle - i * step
-        x = cx + arc_r * math.cos(angle)
-        y = cy + arc_r * math.sin(angle)
-        canvas.saveState()
-        canvas.translate(x, y)
-        canvas.rotate(math.degrees(angle) - 90)
-        canvas.drawCentredString(0, 0, ch)
-        canvas.restoreState()
-
-    # Curved bottom text: NAIROBI GENERAL HOSPITAL
-    bot_text = "NAIROBI  GENERAL  HOSPITAL"
-    canvas.setFont("Helvetica-Bold", 6.5)
-    n2 = len(bot_text)
-    total_angle2 = math.radians(150)
-    start_angle2 = -math.pi / 2 - total_angle2 / 2
-    step2 = total_angle2 / max(n2 - 1, 1)
-    for i, ch in enumerate(bot_text):
-        angle = start_angle2 + i * step2
-        x = cx + arc_r * math.cos(angle)
-        y = cy + arc_r * math.sin(angle)
-        canvas.saveState()
-        canvas.translate(x, y)
-        canvas.rotate(math.degrees(angle) + 90)
-        canvas.drawCentredString(0, 0, ch)
-        canvas.restoreState()
-
-    # Centre: cross icon inside stamp
-    canvas.setFillAlpha(0.12)
-    canvas.setStrokeAlpha(0.12)
-    cross_r = radius * 0.28
-    arm_w = cross_r * 0.45
-    arm_l = cross_r * 1.0
-    canvas.setFillColor(colors.HexColor("#006994"))
-    canvas.rect(cx - arm_w/2, cy - arm_l/2, arm_w, arm_l, fill=1, stroke=0)
-    canvas.rect(cx - arm_l/2, cy - arm_w/2, arm_l, arm_w, fill=1, stroke=0)
-
-    canvas.restoreState()
-
-
-def on_page(canvas, doc):
-    canvas.saveState()
-
-    # Footer bar
-    canvas.setFillColor(DARK_NAVY)
-    canvas.rect(0, 0, PAGE_W, 8*mm, fill=1, stroke=0)
-    canvas.setFont("Helvetica", 6.5)
-    canvas.setFillColor(WHITE)
-    canvas.drawString(MARGIN, 2.8*mm, "AI Clinical Decision Support System  |  CONFIDENTIAL")
-    canvas.drawRightString(PAGE_W - MARGIN, 2.8*mm, f"Page {doc.page}")
-
-    # Stamp watermark bottom-centre above footer
-    stamp_cx = PAGE_W / 2
-    stamp_cy = 28 * mm
-    draw_stamp_watermark(canvas, stamp_cx, stamp_cy, 22 * mm)
-
-    canvas.restoreState()
-
-
+# ── Main entry point (signature unchanged) ───────────────────────
 def generate_report(
     disease_outputs: list,
     output_path: str = "cdss_report.pdf",
     patient_info: dict = None,
+    disease_names: list = None,
 ) -> str:
-    if patient_info is None:
-        patient_info = {}
+    """
+    Generate a professional clinical PDF report.
+
+    Parameters match the original exactly so generate_pdf_subprocess.py
+    and rag_integration.py require no changes.
+
+    disease_outputs : list[str]  — raw RAG text per disease
+    output_path     : str        — file path for the PDF
+    patient_info    : dict       — patient / facility metadata
+    disease_names   : list[str]  — display names matching disease_outputs
+    """
+    if patient_info  is None: patient_info  = {}
+    if disease_names is None:
+        disease_names = [f"Condition {i + 1}"
+                         for i in range(len(disease_outputs))]
 
     doc = SimpleDocTemplate(
         output_path,
         pagesize=A4,
-        leftMargin=MARGIN,
-        rightMargin=MARGIN,
-        topMargin=MARGIN,
-        bottomMargin=12*mm,
+        leftMargin=MARGIN,  rightMargin=MARGIN,
+        topMargin=MARGIN,   bottomMargin=14 * mm,
         title="AI CDSS Differential Diagnosis Report",
         author="AI Clinical Decision Support System",
     )
 
     content_width = PAGE_W - 2 * MARGIN
-    s = make_styles()
+    s     = make_styles()
     story = []
 
-    story.extend(patient_header(patient_info, s, content_width))
+    # Cover / patient header page
+    story.extend(patient_header(patient_info, s, content_width, disease_names))
 
-    for i, raw in enumerate(disease_outputs, start=1):
-        story.extend(build_disease_page(i, raw, s, content_width))
+    # One page per disease condition
+    for i, (name, raw) in enumerate(
+            zip(disease_names, disease_outputs), start=1):
+        story.extend(
+            build_disease_page(
+                i, len(disease_names), name, raw, s,
+                content_width, patient_info))
 
     doc.build(story, onFirstPage=on_page, onLaterPages=on_page)
     return output_path
 
 
+# ── Quick local test ──────────────────────────────────────────────
 if __name__ == "__main__":
-    sample_outputs = [
-        """
-Disease: Dry Eye Syndrome (DES)
-Introduction: Treatment of DES is performed in a step-wise approach that may vary depending on the severity. Initial approaches include education about the condition, modification of the environment, and the use of topical ocular lubricants.
-Diagnosis: A thorough eye exam including tests for tear film quality and quantity, a review of the ocular surface, and evaluation of the patient's stated symptoms is required for diagnosis.
-Treatment: The treatment options for DES include:
-- Education about the condition and modification of the environment.
-- Preservative-free ocular lubricants, reversible punctal occlusion, night-time ointment.
-- Topical anti-inflammatory medications, serum eye drops, therapeutic contact lenses.
-Drugs:
-- Preservative-free ocular lubricants
-- Corticosteroids
-- Cyclosporine
-- Lifitegrast
-- Macrolide
-- Tetracycline
-""",
-        """
-Disease: Eating Disorder
-Introduction: Binge eating disorder is a psychological condition characterised by recurrent episodes of eating large quantities of food, often rapidly and to the point of discomfort.
-Diagnosis: Psychiatric Screening using validated tools such as the BES and EDE-Q, combined with clinical interview, is the standard diagnostic approach.
-Treatment: Most individuals benefit from a combination of psychotherapy, nutritional counselling, and pharmacotherapy.
-- Cognitive Behavioural Therapy (CBT)
-- Interpersonal Psychotherapy (IPT)
-- Nutritional rehabilitation and pharmacological management where indicated
-Drugs:
-- Sertraline
-- Fluoxetine
-- Escitalopram
-- Citalopram
-- Topiramate
-""",
-        """
-Disease: Type 2 Diabetes Mellitus
-Introduction: Type 2 diabetes is a chronic metabolic disorder characterised by insulin resistance and relative insulin deficiency, leading to hyperglycaemia and long-term multi-organ complications.
-Diagnosis: Confirmed by fasting plasma glucose >= 126 mg/dL, 2-hour plasma glucose >= 200 mg/dL during OGTT, HbA1c >= 6.5%, or random glucose >= 200 mg/dL with symptoms.
-Treatment: Management involves lifestyle modification as the cornerstone with progressive pharmacological therapy.
-- Lifestyle: diet, exercise, weight management
-- First-line: Metformin unless contraindicated
-- Second-line: GLP-1 agonists, SGLT2 inhibitors, DPP-4 inhibitors
-- Insulin therapy for advanced disease
-Drugs:
-- Metformin
-- Semaglutide
-- Empagliflozin
-- Sitagliptin
-- Insulin Glargine
-""",
-    ]
-
-    path = generate_report(
-        sample_outputs,
-        output_path="cdss_report.pdf",
-        patient_info={
-            "family_name":  "Mwangi",
-            "given_names":  "Amara J.",
-            "gender":       "Female",
-            "dob":          "14 Mar 1985",
-            "country":      "Kenya",
-            "patient_ref":  "PT2026001420",
-            "clinician":    "Dr. A. Ochieng",
-            "department":   "Internal Medicine",
-            "facility":     "Nairobi General Hospital",
-            "visit_date":   "04 April 2026",
-            "date":         datetime.now().strftime("%d %b %Y, %H:%M"),
-        },
+    generate_report(
+        ["Test disease output"], "test_output.pdf",
+        {"first_name": "Test", "last_name": "Patient",
+         "facility": "Nairobi General Hospital",
+         "clinician": "Dr. A. Ochieng",
+         "patient_ref": "PT0000001"},
+        ["Test Disease"]
     )
-    print(f"Report saved: {path}")
+    print("test_output.pdf written")

@@ -2,6 +2,7 @@
 .env
 .env.local
 .env.*.local
+.gitignore
 
 # Python
 __pycache__/
@@ -45,7 +46,7 @@ venv.bak/
 *.sqlite
 *.sqlite3
 cdss.db
-
+textbooks/
 # Machine Learning Models
 *.pkl
 *.joblib

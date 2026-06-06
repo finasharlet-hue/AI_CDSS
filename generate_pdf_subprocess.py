@@ -33,7 +33,7 @@ if __name__ == "__main__":
         from reportlab.graphics.barcode import code128
         import math
         from datetime import datetime
-        from io import io
+        import io
         import os
         
         Generate_PDF_REport = __import__('Generate_PDF_REport')
@@ -42,6 +42,7 @@ if __name__ == "__main__":
             disease_outputs=config['disease_outputs'],
             output_path=config['output_path'],
             patient_info=config['patient_info'],
+            disease_names=config.get('disease_names')
         )
         
         print(f"PDF generated: {pdf_path}")

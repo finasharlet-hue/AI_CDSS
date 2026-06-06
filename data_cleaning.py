@@ -26,7 +26,7 @@ def load_data(filepath):
 
 def check_missing_values(df):
     """Check for missing values"""
-    print("\n=== MISSING VALUES CHECK ===")
+    print("\nMISSING VALUES CHECK ")
     missing = df.isnull().sum()
     missing_pct = (missing / len(df) * 100)
     
@@ -47,7 +47,7 @@ def check_missing_values(df):
 
 def detect_duplicates(df):
     """Detect exact duplicate rows"""
-    print("\n=== DUPLICATE DETECTION ===")
+    print("\n DUPLICATE DETECTION")
     
     # Exact duplicates
     duplicates = df.duplicated().sum()
@@ -80,7 +80,7 @@ def detect_duplicates(df):
 
 def remove_duplicates(df):
     """Remove exact duplicate rows"""
-    print("\n=== REMOVING DUPLICATES ===")
+    print("\n REMOVING DUPLICATES")
     before = len(df)
     df_cleaned = df.drop_duplicates()
     after = len(df_cleaned)
@@ -95,10 +95,10 @@ def remove_duplicates(df):
 
 def filter_by_disease_frequency(df, min_samples=MIN_SAMPLES_PER_DISEASE):
     """Filter out diseases with insufficient samples"""
-    print(f"\n=== FILTERING BY DISEASE FREQUENCY (min_samples >= {min_samples}) ===")
+    print(f"\n FILTERING BY DISEASE FREQUENCY (min_samples >= {min_samples})")
     
     if 'diseases' not in df.columns:
-        print("⚠ 'diseases' column not found, skipping disease filtering")
+        print(" 'diseases' column not found, skipping disease filtering")
         return df
     
     before = len(df)
@@ -123,7 +123,7 @@ def filter_by_disease_frequency(df, min_samples=MIN_SAMPLES_PER_DISEASE):
 
 def check_data_types(df):
     """Validate data types"""
-    print("\n=== DATA TYPES CHECK ===")
+    print("\n DATA TYPES CHECK")
     print("Checking if all symptom columns are binary (0/1)...")
     
     # Quick check: only look at non-disease columns
@@ -140,18 +140,18 @@ def check_data_types(df):
             })
     
     if issues:
-        print(f"⚠ Found {len(issues)} columns with non-binary values:")
+        print(f" Found {len(issues)} columns with non-binary values:")
         for issue in issues[:5]:  # Show first 5
             print(f"  {issue['column']}: {issue['unique_values']} unique values")
     else:
-        print(f"✓ All {len(symptom_cols)} symptom columns are binary (0/1)")
+        print(f" All {len(symptom_cols)} symptom columns are binary (0/1)")
     
     return issues
 
 
 def generate_statistics(df):
     """Generate dataset statistics"""
-    print("\n=== DATASET STATISTICS ===")
+    print("\n DATASET STATISTICS")
     
     stats = {
         "total_rows": len(df),
@@ -184,7 +184,7 @@ def generate_statistics(df):
 
 def save_cleaned_data(df, output_path):
     """Save cleaned dataset"""
-    print(f"\n=== SAVING CLEANED DATA ===")
+    print(f"\nSAVING CLEANED DATA")
     Path(output_path).parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(output_path, index=False)
     file_size_mb = Path(output_path).stat().st_size / (1024 * 1024)
@@ -194,20 +194,18 @@ def save_cleaned_data(df, output_path):
 
 def save_report(report, output_path):
     """Save cleaning report as JSON"""
-    print(f"\n=== SAVING REPORT ===")
+    print(f"\n SAVING REPORT")
     Path(output_path).parent.mkdir(parents=True, exist_ok=True)
     
     with open(output_path, 'w') as f:
         json.dump(report, f, indent=2)
     
-    print(f"✓ Report saved to: {output_path}")
+    print(f"Report saved to: {output_path}")
 
 
 def main():
     """Main cleaning pipeline"""
-    print("=" * 60)
     print("AI CDSS DATA CLEANING PIPELINE")
-    print("=" * 60)
     print(f"Timestamp: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
     
     # Initialize report
@@ -218,7 +216,7 @@ def main():
         "steps": {}
     }
     
-    # Step 1: Load data
+    #  Load data
     df = load_data(INPUT_FILE)
     report["steps"]["loading"] = {"rows": len(df), "columns": len(df.columns)}
     
@@ -226,49 +224,47 @@ def main():
     initial_stats = generate_statistics(df)
     report["steps"]["initial_statistics"] = initial_stats
     
-    # Step 3: Check missing values
+    #  Check missing values
     missing_report = check_missing_values(df)
     report["steps"]["missing_values"] = missing_report
     
-    # Step 4: Detect duplicates
+    #  Detect duplicates
     dup_report = detect_duplicates(df)
     report["steps"]["duplicate_detection"] = dup_report
     
-    # Step 5: Remove duplicates
+    #  Remove duplicates
     df = remove_duplicates(df)
     report["steps"]["after_duplicate_removal"] = {
         "rows": len(df),
         "columns": len(df.columns)
     }
     
-    # Step 6: Check data types
+    # Check data types
     dtype_report = check_data_types(df)
     if dtype_report:
         report["steps"]["data_type_issues"] = dtype_report
     
-    # Step 7: Filter by disease frequency
+    # Filter by disease frequency
     df = filter_by_disease_frequency(df, MIN_SAMPLES_PER_DISEASE)
     report["steps"]["after_disease_filtering"] = {
         "rows": len(df),
         "columns": len(df.columns)
     }
     
-    # Step 8: Final statistics
+    #   Final statistics
     final_stats = generate_statistics(df)
     report["steps"]["final_statistics"] = final_stats
     
-    # Step 9: Save cleaned data
+    #  Save cleaned data
     save_cleaned_data(df, OUTPUT_FILE)
     report["steps"]["output"] = {"rows": len(df), "file": OUTPUT_FILE}
     
-    # Step 10: Save report
+    #  Save report
     save_report(report, REPORT_FILE)
     report["steps"]["report"] = {"file": REPORT_FILE}
     
     # Summary
-    print("\n" + "=" * 60)
     print("CLEANING SUMMARY")
-    print("=" * 60)
     print(f"Initial rows: {initial_stats['total_rows']}")
     print(f"Final rows: {final_stats['total_rows']}")
     print(f"Total rows removed: {initial_stats['total_rows'] - final_stats['total_rows']}")
@@ -278,10 +274,10 @@ def main():
         print(f"  Initial: {dup_report.get('total_rows', 'N/A')}")
         print(f"  Final: {final_stats['unique_diseases']}")
     
-    print(f"\n✓ Data cleaning complete!")
-    print(f"✓ Cleaned data saved to: {OUTPUT_FILE}")
-    print(f"✓ Report saved to: {REPORT_FILE}")
-    print("=" * 60)
+    print(f"\nData cleaning complete!")
+    print(f"Cleaned data saved to: {OUTPUT_FILE}")
+    print(f"Report saved to: {REPORT_FILE}")
+
 
 
 if __name__ == "__main__":

@@ -10,8 +10,8 @@ class Config:
     TESTING = False
     
     # Database - SQLite
-    DB_PATH = os.path.join(os.path.dirname(__file__), '..', 'cdss.db')
-    SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL') or f'sqlite:///{DB_PATH}'
+    DB_PATH = os.path.join(os.path.dirname(__file__), '..', 'instance', 'cdss.db')
+    SQLALCHEMY_DATABASE_URI = f'sqlite:///{DB_PATH}'
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ECHO = False
     

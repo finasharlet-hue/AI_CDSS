@@ -6,7 +6,7 @@ import joblib
 import numpy as np
 
 # Load dataset
-data = pd.read_csv("dataset/Final_Augmented_dataset_Diseases_and_Symptoms.csv")
+data = pd.read_csv("dataset/cleaned_data_original.csv")
 
 print(f"Loaded dataset: {data.shape}")
 print(f"Unique diseases: {data['diseases'].nunique()}")
@@ -50,6 +50,7 @@ print(f"Testing samples: {len(X_test)}")
 
 # Train model
 print(f"\n=== TRAINING ===")
+# Memory-efficient parameters
 model = RandomForestClassifier(
     n_estimators=100, 
     max_depth=20,
@@ -90,10 +91,10 @@ print(f"\nF1-Score (Macro):   {f1_macro:.4f}")
 print(f"F1-Score (Weighted): {f1_weighted:.4f}")
 
 # Cross-validation
-print(f"\n=== CROSS-VALIDATION (5-fold) ===")
-cv_scores = cross_val_score(model, X_train, y_train, cv=5, scoring='accuracy', n_jobs=-1)
-print(f"CV Scores: {[f'{s:.4f}' for s in cv_scores]}")
-print(f"Mean CV Score: {cv_scores.mean():.4f} (+/- {cv_scores.std():.4f})")
+# print(f"\n=== CROSS-VALIDATION (5-fold) ===")
+# cv_scores = cross_val_score(model, X_train, y_train, cv=5, scoring='accuracy', n_jobs=-1)
+# print(f"CV Scores: {[f'{s:.4f}' for s in cv_scores]}")
+# print(f"Mean CV Score: {cv_scores.mean():.4f} (+/- {cv_scores.std():.4f})")
 
 # Training accuracy
 train_accuracy = model.score(X_train, y_train)

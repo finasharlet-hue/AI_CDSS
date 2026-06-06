@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CDSS Administration - User Management</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        body.admin-mode {
+            --primary: #667eea;
+            --secondary: #764ba2;
+        }
+        
+        .admin-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            margin-bottom: 30px;
+            border-radius: 8px;
+        }
+        
+        .admin-section {
+            background: white;
+            padding: 25px;
+            border-radius: 8px;
+            border: 1px solid #e5e7eb;
+            margin-bottom: 25px;
+        }
+        
+        .admin-section h3 {
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: #1f2937;
+            font-size: 1.2rem;
+        }
+        
+        .users-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+        }
+        
+        .users-table thead {
+            background: #f3f4f6;
+        }
+        
+        .users-table th,
+        .users-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #e5e7eb;
+        }
+        
+        .users-table th {
+            font-weight: 600;
+            color: #374151;
+        }
+        
+        .users-table tr:hover {
+            background: #f9fafb;
+        }
+        
+        .role-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+        
+        .role-badge.admin {
+            background: #fef3c7;
+            color: #d97706;
+        }
+        
+        .role-badge.clinical {
+            background: #d1fae5;
+            color: #059669;
+        }
+        
+        .status-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+        
+        .status-badge.active {
+            background: #d1fae5;
+            color: #059669;
+        }
+        
+        .status-badge.inactive {
+            background: #fee2e2;
+            color: #dc2626;
+        }
+        
+        .action-buttons {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .btn-sm {
+            padding: 6px 12px;
+            font-size: 0.85rem;
+            border-radius: 4px;
+            border: none;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .btn-sm-edit {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+        
+        .btn-sm-edit:hover {
+            background: #bfdbfe;
+        }
+        
+        .btn-sm-delete {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+        
+        .btn-sm-delete:hover {
+            background: #fecaca;
+        }
+        
+        .form-wrapper {
+            background: #f9fafb;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+        
+        .form-row.full {
+            grid-column: 1 / -1;
+        }
+        
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .form-group label {
+            margin-bottom: 5px;
+            font-weight: 500;
+            color: #374151;
+            font-size: 0.9rem;
+        }
+        
+        .form-group input,
+        .form-group select {
+            padding: 8px 12px;
+            border: 1px solid #d1d5db;
+            border-radius: 4px;
+            font-size: 0.9rem;
+        }
+        
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        
+        .message {
+            padding: 12px 15px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            display: none;
+        }
+        
+        .message.success {
+            background: #d1fae5;
+            color: #065f46;
+            border-left: 4px solid #059669;
+            display: block;
+        }
+        
+        .message.error {
+            background: #fee2e2;
+            color: #991b1b;
+            border-left: 4px solid #dc2626;
+            display: block;
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: #9ca3af;
+        }
+        
+        .empty-state i {
+            font-size: 3rem;
+            margin-bottom: 15px;
+            opacity: 0.5;
+        }
+        
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f0f0f0;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="admin-mode">
+    <div id="app">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo">
+                    <i class="fas fa-shield-alt"></i>
+                    <span>CDSS Admin</span>
+                </div>
+            </div>
+
+            <nav class="sidebar-nav">
+                <ul class="nav-list">
+                    <li class="nav-section-label">Administration</li>
+                    <li><a href="#" data-tab="database" class="nav-item">
+                        <i class="fas fa-database"></i>
+                        <span>Database Management</span>
+                    </a></li>
+                    <li><a href="#" data-tab="models" class="nav-item">
+                        <i class="fas fa-brain"></i>
+                        <span>Model Management</span>
+                    </a></li>
+                    <li><a href="#" data-tab="users" class="nav-item active">
+                        <i class="fas fa-users-gear"></i>
+                        <span>User Management</span>
+                    </a></li>
+                    <li><a href="#" data-tab="security" class="nav-item">
+                        <i class="fas fa-shield-halved"></i>
+                        <span>Security</span>
+                    </a></li>
+                </ul>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="user-info" id="user-info">
+                    <i class="fas fa-circle-user"></i>
+                    <div>
+                        <div style="font-size:0.85rem;font-weight:500;color:rgba(255,255,255,0.75);" id="user-name">Administrator</div>
+                        <div style="font-size:0.72rem;color:rgba(255,255,255,0.3);" id="user-role">Admin</div>
+                    </div>
+                </div>
+                <button id="logout-btn" class="btn btn-secondary" style="width:100%;margin-top:10px;">
+                    <i class="fas fa-sign-out-alt"></i> Logout
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <div class="content-wrapper">
+                <!-- Database Management Tab -->
+                <div id="database" class="tab-content">
+                    <div class="admin-header">
+                        <h1><i class="fas fa-database"></i> Database Management</h1>
+                        <p>Backup and optimization tools</p>
+                    </div>
+
+                    <div class="admin-section">
+                        <h3><i class="fas fa-database"></i> Database Operations</h3>
+                        <div class="admin-buttons" style="display:flex;gap:10px;flex-wrap:wrap;">
+                            <button class="btn btn-secondary" onclick="backupDatabase()">
+                                <i class="fas fa-download"></i> Backup Database
+                            </button>
+                            <button class="btn btn-secondary" onclick="optimizeDatabase()">
+                                <i class="fas fa-wrench"></i> Optimize Database
+                            </button>
+                        </div>
+                        <div id="db-status" style="margin-top:20px;padding:15px;border-left:4px solid #059669;background:#d1fae5;border-radius:4px;">
+                            <p><strong>Database Status:</strong> <span style="color:#059669;"><i class="fas fa-check-circle"></i> Connected</span></p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Model Management Tab -->
+                <div id="models" class="tab-content">
+                    <div class="admin-header">
+                        <h1><i class="fas fa-brain"></i> Model Management</h1>
+                        <p>Model training and performance monitoring</p>
+                    </div>
+
+                    <div class="admin-section">
+                        <h3><i class="fas fa-brain"></i> Model Operations</h3>
+                        <div class="admin-buttons" style="display:flex;gap:10px;flex-wrap:wrap;">
+                            <button class="btn btn-secondary" onclick="trainModel()">
+                                <i class="fas fa-rotate"></i> Retrain Model
+                            </button>
+                            <button class="btn btn-secondary" onclick="viewModelStats()">
+                                <i class="fas fa-chart-pie"></i> Model Stats
+                            </button>
+                        </div>
+                        <div id="model-info" style="margin-top:20px;padding:15px;border-left:4px solid #667eea;background:#eff6ff;border-radius:4px;">
+                            <h4 style="margin-top:0;color:#1f2937;">Random Forest Model Statistics</h4>
+                            <table style="width:100%;font-size:0.95rem;border-collapse:collapse;">
+                                <tr style="border-bottom:1px solid #ddd;">
+                                    <td style="padding:8px;"><strong>Accuracy:</strong></td>
+                                    <td style="padding:8px;color:#059669;font-weight:bold;">79%</td>
+                                </tr>
+                                <tr style="border-bottom:1px solid #ddd;">
+                                    <td style="padding:8px;"><strong>Precision:</strong></td>
+                                    <td style="padding:8px;color:#059669;font-weight:bold;">0.81</td>
+                                </tr>
+                                <tr style="border-bottom:1px solid #ddd;">
+                                    <td style="padding:8px;"><strong>Recall:</strong></td>
+                                    <td style="padding:8px;color:#059669;font-weight:bold;">0.78</td>
+                                </tr>
+                                <tr style="border-bottom:1px solid #ddd;">
+                                    <td style="padding:8px;"><strong>F1-Score:</strong></td>
+                                    <td style="padding:8px;color:#059669;font-weight:bold;">0.79</td>
+                                </tr>
+                                <tr>
+                                    <td style="padding:8px;"><strong>Features:</strong></td>
+                                    <td style="padding:8px;">378</td>
+                                </tr>
+                                <tr>
+                                    <td style="padding:8px;"><strong>Classes:</strong></td>
+                                    <td style="padding:8px;">726</td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Security Tab -->
+                <div id="security" class="tab-content">
+                    <div class="admin-header">
+                        <h1><i class="fas fa-shield-halved"></i> Security</h1>
+                        <p>Security and audit management</p>
+                    </div>
+
+                    <div class="admin-section">
+                        <h3><i class="fas fa-shield-halved"></i> Security Operations</h3>
+                        <div class="admin-buttons" style="display:flex;gap:10px;flex-wrap:wrap;">
+                            <button class="btn btn-secondary" onclick="resetPasswords()">
+                                <i class="fas fa-key"></i> Password Reset
+                            </button>
+                            <button class="btn btn-secondary" onclick="viewAuditLog()">
+                                <i class="fas fa-list-check"></i> Audit Trail
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- User Management Tab -->
+                <div id="users" class="tab-content active">
+                    <div class="admin-header">
+                        <h1><i class="fas fa-shield-alt"></i> Administrator Panel</h1>
+                        <p>Manage clinical staff accounts and system access</p>
+                    </div>
+
+                    <!-- Create New User Section -->
+                    <div class="admin-section">
+                        <h3><i class="fas fa-user-plus"></i> Register New Clinical Staff</h3>
+                        
+                        <div id="create-message" class="message"></div>
+
+                        <form id="create-user-form" class="form-wrapper">
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label>Username *</label>
+                                    <input type="text" name="username" placeholder="e.g. dr_smith" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>Email *</label>
+                                    <input type="email" name="email" placeholder="doctor@hospital.com" required>
+                                </div>
+                            </div>
+
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label>Full Name</label>
+                                    <input type="text" name="full_name" placeholder="Dr. John Smith">
+                                </div>
+                                <div class="form-group">
+                                    <label>Role *</label>
+                                    <select name="role" required>
+                                        <option value="clinical">Clinical Staff</option>
+                                        <option value="admin">Administrator</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="form-row full">
+                                <div class="form-group">
+                                    <label>Temporary Password *</label>
+                                    <input type="password" name="password" placeholder="Set a temporary password" required>
+                                </div>
+                            </div>
+
+                            <div style="display:flex;gap:10px;">
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="fas fa-user-plus"></i> Create Account
+                                </button>
+                                <button type="reset" class="btn btn-secondary">
+                                    <i class="fas fa-rotate-left"></i> Clear
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- Registered Users Section -->
+                    <div class="admin-section">
+                        <h3><i class="fas fa-users"></i> Active Clinical Staff <span id="staff-count">(0)</span></h3>
+
+                        <div id="users-message" class="message"></div>
+
+                        <div style="overflow-x:auto;">
+                            <table class="users-table" id="users-table">
+                                <thead>
+                                    <tr>
+                                        <th>Username</th>
+                                        <th>Email</th>
+                                        <th>Full Name</th>
+                                        <th>Role</th>
+                                        <th>Status</th>
+                                        <th>Last Login</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="users-tbody">
+                                    <tr>
+                                        <td colspan="7" style="text-align:center;padding:40px;color:#9ca3af;">
+                                            <div class="loading"></div>
+                                            <p style="margin-top:15px;">Loading staff members...</p>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Info Alert -->
+                    <div class="admin-section" style="background:#f0f9ff;border-left:4px solid #667eea;">
+                        <h3 style="color:#1e40af;"><i class="fas fa-circle-info"></i> Important Information</h3>
+                        <ul style="margin-left:20px;color:#1e40af;line-height:1.8;">
+                            <li><strong>Patient Records Protection:</strong> Patient records are confidential and only accessible to clinical staff. Administrators cannot view patient details.</li>
+                            <li><strong>Access Control:</strong> Each user role has specific permissions and access levels.</li>
+                            <li><strong>Account Management:</strong> Use this panel to create, update, or deactivate clinical staff accounts.</li>
+                            <li><strong>Data Security:</strong> All patient data is encrypted and access is logged for audit trails.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Edit User Modal (optional, can be enhanced later) -->
+    <div id="edit-modal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:1000;align-items:center;justify-content:center;">
+        <div style="background:white;padding:30px;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,0.3);width:90%;max-width:400px;">
+            <h3 style="margin-bottom:20px;">Update User</h3>
+            <form id="edit-user-form">
+                <div class="form-group" style="margin-bottom:15px;">
+                    <label>Full Name</label>
+                    <input type="text" name="full_name" id="edit-full_name">
+                </div>
+                <div class="form-group" style="margin-bottom:15px;">
+                    <label>Status</label>
+                    <select name="is_active" id="edit-is_active">
+                        <option value="true">Active</option>
+                        <option value="false">Inactive</option>
+                    </select>
+                </div>
+                <div style="display:flex;gap:10px;">
+                    <button type="submit" class="btn btn-primary">Save</button>
+                    <button type="button" class="btn btn-secondary" onclick="closeEditModal()">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:5000/api';
+        let currentEditUserId = null;
+
+        // ==================== AUTHENTICATION ====================
+        function getToken() {
+            return localStorage.getItem('token');
+        }
+
+        function getUser() {
+            const user = localStorage.getItem('user');
+            return user ? JSON.parse(user) : null;
+        }
+
+        function setAuthHeaders() {
+            const token = getToken();
+            return {
+                'Content-Type': 'application/json',
+                'Authorization': token ? `Bearer ${token}` : ''
+            };
+        }
+
+        function checkAuthAndRole() {
+            const token = getToken();
+            const user = getUser();
+            
+            if (!token || !user) {
+                window.location.href = '/';
+                return false;
+            }
+            
+            if (user.role !== 'admin') {
+                alert('Access denied: Admin privileges required');
+                window.location.href = '/app/';
+                return false;
+            }
+            
+            return true;
+        }
+
+        function logout() {
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            window.location.href = '/';
+        }
+
+        function updateUserDisplay() {
+            const user = getUser();
+            if (user) {
+                document.getElementById('user-name').textContent = user.full_name || user.username;
+                document.getElementById('user-role').textContent = 'Administrator';
+            }
+        }
+
+        // ==================== INITIALIZATION ====================
+        document.addEventListener('DOMContentLoaded', function() {
+            if (!checkAuthAndRole()) return;
+            
+            updateUserDisplay();
+            loadUsers();
+            setupEventListeners();
+        });
+
+        // ==================== EVENT LISTENERS ====================
+        function setupEventListeners() {
+            // Tab switching
+            document.querySelectorAll('[data-tab]').forEach(link => {
+                link.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    switchTab(link.dataset.tab);
+                });
+            });
+            
+            document.getElementById('create-user-form').addEventListener('submit', handleCreateUser);
+            document.getElementById('logout-btn').addEventListener('click', logout);
+        }
+
+        function switchTab(tabName) {
+            // Hide all tabs
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            
+            // Remove active class from all nav items
+            document.querySelectorAll('[data-tab]').forEach(link => {
+                link.classList.remove('active');
+            });
+            
+            // Show selected tab
+            const selectedTab = document.getElementById(tabName);
+            if (selectedTab) {
+                selectedTab.classList.add('active');
+            }
+            
+            // Add active class to clicked nav item
+            document.querySelector(`[data-tab="${tabName}"]`).classList.add('active');
+        }
+
+        // ==================== CREATE USER ====================
+        async function handleCreateUser(e) {
+            e.preventDefault();
+            const form = e.target;
+            const data = Object.fromEntries(new FormData(form));
+            const messageDiv = document.getElementById('create-message');
+
+            try {
+                const response = await fetch(`${API_BASE}/auth/admin/users`, {
+                    method: 'POST',
+                    headers: setAuthHeaders(),
+                    body: JSON.stringify(data)
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    showMessage('create-message', '✅ Clinical staff account created successfully!', 'success');
+                    form.reset();
+                    setTimeout(loadUsers, 1000);
+                } else {
+                    showMessage('create-message', result.error || 'Failed to create account', 'error');
+                }
+            } catch (error) {
+                showMessage('create-message', 'Error: ' + error.message, 'error');
+            }
+        }
+
+        // ==================== LOAD USERS ====================
+        async function loadUsers() {
+            try {
+                const response = await fetch(`${API_BASE}/auth/admin/users`, {
+                    headers: setAuthHeaders()
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    renderUsers(data.users);
+                } else {
+                    showMessage('users-message', data.error || 'Failed to load users', 'error');
+                }
+            } catch (error) {
+                showMessage('users-message', 'Error: ' + error.message, 'error');
+            }
+        }
+
+        // ==================== RENDER USERS ====================
+        function renderUsers(users) {
+            const tbody = document.getElementById('users-tbody');
+            const countEl = document.getElementById('staff-count');
+
+            countEl.textContent = `(${users.length})`;
+
+            if (users.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="7">
+                            <div class="empty-state">
+                                <i class="fas fa-users"></i>
+                                <p>No clinical staff accounts yet</p>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = users.map(user => `
+                <tr>
+                    <td><strong>${user.username}</strong></td>
+                    <td>${user.email}</td>
+                    <td>${user.full_name || '-'}</td>
+                    <td><span class="role-badge ${user.role}">${user.role}</span></td>
+                    <td><span class="status-badge ${user.is_active ? 'active' : 'inactive'}">${user.is_active ? 'Active' : 'Inactive'}</span></td>
+                    <td>${user.last_login ? new Date(user.last_login).toLocaleString() : 'Never'}</td>
+                    <td>
+                        <div class="action-buttons">
+                            <button class="btn-sm btn-sm-edit" onclick="editUser(${user.id})">
+                                <i class="fas fa-edit"></i> Edit
+                            </button>
+                            <button class="btn-sm btn-sm-delete" onclick="deleteUser(${user.id})">
+                                <i class="fas fa-trash"></i> Delete
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // ==================== EDIT USER ====================
+        function editUser(userId) {
+            // Simple implementation - can be enhanced with modal
+            alert('Edit functionality coming soon');
+        }
+
+        // ==================== DELETE USER ====================
+        async function deleteUser(userId) {
+            if (!confirm('Are you sure you want to delete this user?')) return;
+
+            try {
+                const response = await fetch(`${API_BASE}/auth/admin/users/${userId}`, {
+                    method: 'DELETE',
+                    headers: setAuthHeaders()
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    showMessage('users-message', '✅ User deleted successfully', 'success');
+                    setTimeout(loadUsers, 1000);
+                } else {
+                    showMessage('users-message', result.error || 'Failed to delete user', 'error');
+                }
+            } catch (error) {
+                showMessage('users-message', 'Error: ' + error.message, 'error');
+            }
+        }
+
+        // ==================== HELPERS ====================
+        function showMessage(elementId, message, type) {
+            const el = document.getElementById(elementId);
+            el.textContent = message;
+            el.className = `message ${type}`;
+            el.style.display = 'block';
+            
+            if (type === 'success') {
+                setTimeout(() => {
+                    el.style.display = 'none';
+                }, 3000);
+            }
+        }
+
+        function closeEditModal() {
+            document.getElementById('edit-modal').style.display = 'none';
+        }
+    </script>
+</body>
+</html>

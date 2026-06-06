@@ -2,12 +2,22 @@
 from flask import request, jsonify, current_app
 from datetime import datetime
 from . import patients_bp
-from ..models import db, Patient
+from ..models import db, Patient, User
+from .auth import get_token_from_request, verify_token
 
 @patients_bp.route('', methods=['POST'])
 def register_patient():
-    """Register a new patient"""
+    """Register a new patient (clinical staff only)"""
     try:
+        # Check authorization - clinical staff can register patients
+        token = get_token_from_request()
+        if not token:
+            return jsonify({'error': 'No token provided'}), 401
+        
+        payload = verify_token(token)
+        if not payload or payload.get('role') != 'clinical':
+            return jsonify({'error': 'Unauthorized: Clinical staff access required'}), 403
+        
         data = request.get_json()
         
         # Validation
@@ -62,8 +72,17 @@ def register_patient():
 
 @patients_bp.route('/<int:reg_id>', methods=['GET'])
 def get_patient(reg_id):
-    """Get patient by registration ID"""
+    """Get patient by registration ID (clinical staff only - confidential)"""
     try:
+        # Check authorization - ONLY clinical staff can view patient records
+        token = get_token_from_request()
+        if not token:
+            return jsonify({'error': 'No token provided'}), 401
+        
+        payload = verify_token(token)
+        if not payload or payload.get('role') != 'clinical':
+            return jsonify({'error': 'Unauthorized: Clinical staff access required. Patient records are confidential'}), 403
+        
         patient = Patient.query.get(reg_id)
         
         if not patient:
@@ -77,8 +96,17 @@ def get_patient(reg_id):
 
 @patients_bp.route('', methods=['GET'])
 def list_patients():
-    """Get all patients with pagination"""
+    """Get all patients with pagination (clinical staff only - confidential)"""
     try:
+        # Check authorization - ONLY clinical staff can view patient lists
+        token = get_token_from_request()
+        if not token:
+            return jsonify({'error': 'No token provided'}), 401
+        
+        payload = verify_token(token)
+        if not payload or payload.get('role') != 'clinical':
+            return jsonify({'error': 'Unauthorized: Clinical staff access required. Patient records are confidential'}), 403
+        
         page = request.args.get('page', 1, type=int)
         per_page = request.args.get('per_page', 10, type=int)
         
@@ -134,6 +162,43 @@ def update_patient(reg_id):
     except Exception as e:
         db.session.rollback()
         current_app.logger.error(f'Patient update error: {e}')
+        return jsonify({'error': str(e)}), 500
+
+@patients_bp.route('/search/by-name', methods=['GET'])
+def search_patients_by_name():
+    """Search patients by name (clinical staff only - confidential)"""
+    try:
+        # Check authorization
+        token = get_token_from_request()
+        if not token:
+            return jsonify({'error': 'No token provided'}), 401
+        
+        payload = verify_token(token)
+        if not payload or payload.get('role') != 'clinical':
+            return jsonify({'error': 'Unauthorized: Clinical staff access required'}), 403
+        
+        query_str = request.args.get('q', '').strip()
+        if not query_str or len(query_str) < 2:
+            return jsonify({
+                'patients': [],
+                'message': 'Query must be at least 2 characters'
+            }), 200
+        
+        # Case-insensitive search by patient name
+        patients = Patient.query.filter(
+            Patient.name.ilike(f'%{query_str}%')
+        ).limit(10).all()
+        
+        current_app.logger.info(f'Search for "{query_str}" returned {len(patients)} results')
+        
+        return jsonify({
+            'patients': [p.to_dict() for p in patients],
+            'total': len(patients),
+            'query': query_str  # Debug: show what we searched for
+        }), 200
+    
+    except Exception as e:
+        current_app.logger.error(f'Error searching patients by name: {e}')
         return jsonify({'error': str(e)}), 500
 
 @patients_bp.route('/<int:reg_id>', methods=['DELETE'])

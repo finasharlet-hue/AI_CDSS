@@ -6,7 +6,8 @@ from flask_cors import CORS
 from .config import config
 from .models import db, Patient, Diagnosis, Treatment
 from .ml_engine import init_engine
-from .routes import patients_bp, diagnosis_bp
+from .rag_integration import warmup_rag
+from .routes import auth_bp, patients_bp, diagnosis_bp
 
 # Configure logging
 logging.basicConfig(
@@ -18,10 +19,15 @@ logger = logging.getLogger(__name__)
 def create_app(config_name='development'):
     """Application factory function"""
     
-    # Create Flask app
+    # Get paths relative to this file's location
+    basedir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    frontend_path = os.path.join(basedir, 'frontend')
+    
+    # Create Flask app with static files configuration
     app = Flask(__name__, 
-                template_folder='../frontend',
-                static_folder='../frontend')
+                template_folder=frontend_path,
+                static_folder=frontend_path,
+                static_url_path='')
     
     # Load configuration
     app.config.from_object(config[config_name])
@@ -35,11 +41,18 @@ def create_app(config_name='development'):
         db.create_all()
         logger.info("Database tables created")
         
-        # Initialize ML engine
-        init_engine(app)
-        logger.info("ML engine initialized")
+        # Skip ML initialization if requested (for faster setup)
+        if not os.environ.get('SKIP_ML_INIT'):
+            # Initialize ML engine
+            init_engine(app)
+            logger.info("ML engine initialized")
+            
+            # Warmup RAG
+            warmup_rag()
+            logger.info("RAG warmup complete")
     
     # Register blueprints
+    app.register_blueprint(auth_bp)
     app.register_blueprint(patients_bp)
     app.register_blueprint(diagnosis_bp)
     
@@ -65,17 +78,34 @@ def create_app(config_name='development'):
             'status':  'healthy',
             'app': 'AI Clinical Decision Support System',
             'version': '2.0',
-            'backend': 'Flask + PostgreSQL'
+            'backend': 'Flask + SQLite'
         }), 200
     
     # Serve frontend
     @app.route('/', methods=['GET'])
     def index():
+        # Serve login page by default
+        return render_template('login.html')
+    
+    @app.route('/login', methods=['GET'])
+    def login_page():
+        return render_template('login.html')
+    
+    @app.route('/login.html', methods=['GET'])
+    def login_html():
+        return render_template('login.html')
+    
+    @app.route('/app/', methods=['GET'])
+    def app_dashboard():
         return render_template('index.html')
     
-    @app.route('/<path:filename>', methods=['GET'])
-    def serve_static(filename):
-        return send_from_directory('../frontend', filename)
+    @app.route('/dashboard', methods=['GET'])
+    def dashboard():
+        return render_template('index.html')
+    
+    @app.route('/admin/', methods=['GET'])
+    def admin_dashboard():
+        return render_template('admin.html')
     
     logger.info(f"Flask app created with config: {config_name}")
     return app
@@ -85,9 +115,10 @@ if __name__ == '__main__':
     app = create_app(config_env)
     
     debug = config_env == 'development'
+    # Disable reloader because it causes Qdrant lock issues with local DBs
     app.run(
         host='0.0.0.0',
         port=5000,
         debug=debug,
-        use_reloader=debug
+        use_reloader=False
     )

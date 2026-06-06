@@ -1,130 +1,197 @@
-/* Main Application JavaScript */
+/* ==================== CDSS Main Application JavaScript ==================== */
 
 const API_BASE = 'http://localhost:5000/api';
 
+// Global symptom tag state
+let symptomTags = [];
+// Store primary + differentials for PDF button
+let _lastPrimaryDisease = '';
+let _lastAltDiseases = '';
+
+// ==================== AUTHENTICATION ====================
+function getToken() {
+    return localStorage.getItem('token');
+}
+
+function getUser() {
+    const user = localStorage.getItem('user');
+    return user ? JSON.parse(user) : null;
+}
+
+function setAuthHeaders() {
+    const token = getToken();
+    return {
+        'Content-Type': 'application/json',
+        'Authorization': token ? `Bearer ${token}` : ''
+    };
+}
+
+function checkAuth() {
+    const token = getToken();
+    if (!token) {
+        window.location.href = '/';
+        return false;
+    }
+    return true;
+}
+
+function updateUserDisplay() {
+    const user = getUser();
+    if (user) {
+        document.getElementById('user-name').textContent = user.full_name || user.username;
+        document.getElementById('user-role').textContent = user.role === 'admin' ? 'Administrator' : 'Clinical Staff';
+    }
+}
+
+function logout() {
+    // Clear localStorage
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    
+    // Call backend logout
+    fetch(`${API_BASE}/auth/logout`, {
+        method: 'POST',
+        headers: setAuthHeaders()
+    }).catch(e => console.log('Logout notification sent'));
+    
+    // Redirect to login (home page)
+    window.location.href = '/';
+}
+
 // Initialize app
-document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', function () {
+    // Check authentication first
+    if (!checkAuth()) return;
+    
+    updateUserDisplay();
     setupEventListeners();
     updateTimestamp();
     loadDashboard();
     setInterval(updateTimestamp, 1000);
+    initSymptomTagInput();
+    updateStepIndicator(1);
 });
 
-// Event Listeners Setup
+// ==================== EVENT LISTENERS ====================
 function setupEventListeners() {
-    // Sidebar tab switching
     document.querySelectorAll('[data-tab]').forEach(link => {
         link.addEventListener('click', (e) => {
             e.preventDefault();
-            const tabName = link.dataset.tab;
-            switchTab(tabName);
+            switchTab(link.dataset.tab);
         });
     });
 
-    // Forms
     document.getElementById('registration-form').addEventListener('submit', handleRegistration);
     document.getElementById('diagnosis-form').addEventListener('submit', handleDiagnosis);
     document.getElementById('search-patient').addEventListener('input', searchHistory);
-
-    // Symptom autocomplete
-    const symptomsInput = document.getElementById('symptoms');
-    if (symptomsInput) {
-        symptomsInput.addEventListener('input', handleSymptomsInput);
+    
+    // Logout button
+    const logoutBtn = document.getElementById('logout-btn');
+    if (logoutBtn) {
+        logoutBtn.addEventListener('click', logout);
     }
-    document.addEventListener('click', closeSymptomsDropdown);
 
-    // Mobile sidebar toggle
+    // Mobile sidebar
     const toggleBtn = document.getElementById('toggle-btn');
     const mobileToggle = document.getElementById('mobile-toggle');
     const sidebar = document.querySelector('.sidebar');
 
-    if (toggleBtn) {
-        toggleBtn.addEventListener('click', () => {
-            sidebar.classList.remove('active');
-        });
-    }
+    if (toggleBtn) toggleBtn.addEventListener('click', () => sidebar.classList.remove('active'));
+    if (mobileToggle) mobileToggle.addEventListener('click', () => sidebar.classList.toggle('active'));
 
-    if (mobileToggle) {
-        mobileToggle.addEventListener('click', () => {
-            sidebar.classList.toggle('active');
-        });
-    }
-
-    // Close sidebar when clicking outside on mobile
     document.addEventListener('click', (e) => {
         if (window.innerWidth <= 768) {
-            if (!sidebar.contains(e.target) && !mobileToggle.contains(e.target)) {
+            if (!sidebar.contains(e.target) && mobileToggle && !mobileToggle.contains(e.target)) {
                 sidebar.classList.remove('active');
             }
         }
     });
+
+    document.addEventListener('click', closeSymptomsDropdown);
 }
 
-// Tab Switching
+// ==================== TAB SWITCHING ====================
 function switchTab(tabName) {
-    // Close mobile sidebar if open
     const sidebar = document.querySelector('.sidebar');
-    if (window.innerWidth <= 768) {
-        sidebar.classList.remove('active');
-    }
+    if (window.innerWidth <= 768) sidebar.classList.remove('active');
 
-    // Hide all tabs
-    document.querySelectorAll('.tab-content').forEach(tab => {
-        tab.classList.remove('active');
+    document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(l => l.classList.remove('active'));
+
+    const tab = document.getElementById(tabName);
+    if (tab) tab.classList.add('active');
+
+    const navLink = document.querySelector(`[data-tab="${tabName}"]`);
+    if (navLink) navLink.classList.add('active');
+
+    if (tabName === 'history') loadHistory();
+    else if (tabName === 'dashboard') loadDashboard();
+}
+
+// ==================== TIMESTAMP ====================
+function updateTimestamp() {
+    const el = document.getElementById('timestamp');
+    if (el) el.textContent = new Date().toLocaleString('en-US', {
+        weekday: 'long', year: 'numeric', month: 'long',
+        day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit'
     });
-    document.querySelectorAll('.nav-item').forEach(link => {
-        link.classList.remove('active');
-    });
+}
 
-    // Show selected tab
-    const selectedTab = document.getElementById(tabName);
-    if (selectedTab) {
-        selectedTab.classList.add('active');
-    }
-
-    // Highlight nav item
-    document.querySelector(`[data-tab="${tabName}"]`).classList.add('active');
-
-    // Load tab-specific data
-    if (tabName === 'history') {
-        loadHistory();
-    } else if (tabName === 'dashboard') {
-        loadDashboard();
+// ==================== STEP INDICATOR ====================
+function updateStepIndicator(activeStep) {
+    for (let i = 1; i <= 4; i++) {
+        const el = document.getElementById(`dstep-${i}`);
+        if (!el) continue;
+        el.classList.remove('active', 'done');
+        if (i < activeStep) el.classList.add('done');
+        else if (i === activeStep) el.classList.add('active');
     }
 }
 
-// Update timestamp
-function updateTimestamp() {
-    const now = new Date();
-    const formatted = now.toLocaleString('en-US', {
-        weekday: 'long',
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit'
-    });
-    const el = document.getElementById('timestamp');
-    if (el) el.textContent = formatted;
+function updateSubmitStatus() {
+    const patientVerified = document.getElementById('patient-found-card').style.display !== 'none';
+    const symCount = symptomTags.length;
+    const statusText = document.getElementById('diag-status-text');
+    const statusIcon = document.querySelector('.diag-submit-status i');
+
+    let step = 1;
+    let msg = 'Complete steps above to run diagnosis';
+    let iconColor = '#A8A29E';
+
+    if (patientVerified && symCount > 0) {
+        step = 4;
+        msg = `Patient verified · ${symCount} symptom${symCount !== 1 ? 's' : ''} added — ready to diagnose`;
+        iconColor = '#059669';
+    } else if (patientVerified) {
+        step = 2;
+        msg = 'Patient verified · Add at least one symptom';
+        iconColor = '#D97706';
+    } else if (symCount > 0) {
+        step = 2;
+        msg = `${symCount} symptom${symCount !== 1 ? 's' : ''} added · Verify a patient first`;
+        iconColor = '#D97706';
+    }
+
+    if (statusText) statusText.textContent = msg;
+    if (statusIcon) statusIcon.style.color = iconColor;
+    updateStepIndicator(step);
 }
 
 // ==================== DASHBOARD ====================
 async function loadDashboard() {
     try {
+        const headers = setAuthHeaders();
         const [patients, diagnoses] = await Promise.all([
-            fetch(`${API_BASE}/patients`).then(r => r.json()),
-            fetch(`${API_BASE}/diagnosis`).then(r => r.json())
+            fetch(`${API_BASE}/patients`, { headers }).then(r => r.json()),
+            fetch(`${API_BASE}/diagnosis`, { headers }).then(r => r.json())
         ]);
 
         document.getElementById('total-patients').textContent = patients.total || 0;
         document.getElementById('total-diagnoses').textContent = diagnoses.total || 0;
 
-        // Count critical cases
         const critical = diagnoses.diagnoses?.filter(d => d.risk_level === 'CRITICAL').length || 0;
         document.getElementById('critical-cases').textContent = critical;
 
-        // Show recent diagnoses
         const recentList = document.getElementById('recent-list');
         if (diagnoses.diagnoses && diagnoses.diagnoses.length > 0) {
             recentList.innerHTML = diagnoses.diagnoses.slice(0, 5).map(d => `
@@ -146,16 +213,14 @@ async function loadDashboard() {
 async function handleRegistration(e) {
     e.preventDefault();
     const form = e.target;
-    const formData = new FormData(form);
-    const data = Object.fromEntries(formData);
+    const data = Object.fromEntries(new FormData(form));
 
     try {
         const response = await fetch(`${API_BASE}/patients`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: setAuthHeaders(),
             body: JSON.stringify(data)
         });
-
         const result = await response.json();
 
         if (response.ok) {
@@ -170,29 +235,217 @@ async function handleRegistration(e) {
     }
 }
 
-// ==================== DIAGNOSIS ====================
+// ==================== PATIENT LOOKUP (REDESIGNED) ====================
 async function loadPatientInfo() {
-    const patientId = document.getElementById('patient-id').value;
+    const patientId = document.getElementById('patient-id').value.trim();
+    const errorEl = document.getElementById('patient-error');
+    const foundCard = document.getElementById('patient-found-card');
+
     if (!patientId) {
-        alert('Please enter patient ID');
+        errorEl.innerHTML = '<i class="fas fa-circle-xmark"></i><span>Please enter a patient registration ID first.</span>';
+        errorEl.style.display = 'flex';
+        foundCard.style.display = 'none';
+        return;
+    }
+
+    // Loading state on button
+    const btn = document.querySelector('.patient-lookup-row .btn-dark');
+    const originalHTML = btn.innerHTML;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Searching...';
+    btn.disabled = true;
+
+    try {
+        const response = await fetch(`${API_BASE}/patients/${patientId}`, {
+            headers: setAuthHeaders()
+        });
+        const patient = await response.json();
+
+        if (response.ok) {
+            // Hide error, show found card
+            errorEl.style.display = 'none';
+
+            // Build initials avatar
+            const names = (patient.name || 'P P').split(' ');
+            const initials = (names[0]?.[0] || '') + (names[1]?.[0] || '');
+            document.getElementById('pf-avatar').textContent = initials.toUpperCase();
+            document.getElementById('pf-name').textContent = patient.name;
+
+            // Build meta line
+            const dob = patient.date_of_birth ? new Date(patient.date_of_birth).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+            const gender = patient.gender || '—';
+            const blood = patient.blood_type || '—';
+            document.getElementById('pf-meta').textContent = `DOB: ${dob} · ${gender} · ${blood}`;
+
+            foundCard.style.display = 'flex';
+
+            // Keep hidden field in sync (app.js uses this for form submit)
+            document.getElementById('patient-name').value = patient.name;
+
+            // Mark step 1 done
+            const step1 = document.getElementById('dstep-1');
+            if (step1) { step1.classList.remove('active'); step1.classList.add('done'); }
+
+            updateSubmitStatus();
+        } else {
+            errorEl.innerHTML = '<i class="fas fa-circle-xmark"></i><span>No patient found with that ID. Please check and try again.</span>';
+            errorEl.style.display = 'flex';
+            foundCard.style.display = 'none';
+            document.getElementById('patient-name').value = '';
+            updateSubmitStatus();
+        }
+    } catch (error) {
+        errorEl.innerHTML = `<i class="fas fa-circle-xmark"></i><span>Error: ${error.message}</span>`;
+        errorEl.style.display = 'flex';
+        foundCard.style.display = 'none';
+    } finally {
+        btn.innerHTML = originalHTML;
+        btn.disabled = false;
+    }
+}
+
+function clearPatient() {
+    document.getElementById('patient-id').value = '';
+    document.getElementById('patient-name').value = '';
+    document.getElementById('patient-found-card').style.display = 'none';
+    document.getElementById('patient-error').style.display = 'none';
+    updateStepIndicator(1);
+    updateSubmitStatus();
+}
+
+// ==================== SYMPTOM TAG INPUT ====================
+function initSymptomTagInput() {
+    const input = document.getElementById('sym-input');
+    if (!input) return;
+
+    input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            addSymptomTag(input.value);
+            input.value = '';
+            closeSymptomsDropdown();
+        }
+        if (e.key === ',' || e.key === ';') {
+            e.preventDefault();
+            addSymptomTag(input.value.replace(/,|;/g, ''));
+            input.value = '';
+            closeSymptomsDropdown();
+        }
+        // Backspace removes last tag when input empty
+        if (e.key === 'Backspace' && input.value === '' && symptomTags.length > 0) {
+            removeSymptomTag(symptomTags[symptomTags.length - 1]);
+        }
+    });
+
+    input.addEventListener('input', handleSymptomsInput);
+}
+
+function addSymptomTag(text) {
+    const clean = text.trim().toLowerCase();
+    if (!clean || symptomTags.includes(clean)) return;
+
+    symptomTags.push(clean);
+    renderSymptomTags();
+    syncSymptomsTextarea();
+    updateSubmitStatus();
+
+    // Update step 2
+    if (symptomTags.length === 1) {
+        const step2 = document.getElementById('dstep-2');
+        if (step2) { step2.classList.remove('active'); step2.classList.add('done'); }
+    }
+}
+
+function removeSymptomTag(tag) {
+    symptomTags = symptomTags.filter(t => t !== tag);
+    renderSymptomTags();
+    syncSymptomsTextarea();
+    updateSubmitStatus();
+
+    if (symptomTags.length === 0) {
+        const step2 = document.getElementById('dstep-2');
+        if (step2) { step2.classList.remove('done'); step2.classList.add('active'); }
+    }
+}
+
+function renderSymptomTags() {
+    const area = document.getElementById('sym-tag-area');
+    const placeholder = document.getElementById('sym-placeholder');
+    const countText = document.getElementById('sym-count-text');
+
+    if (!area) return;
+
+    // Remove existing tags (keep placeholder)
+    area.querySelectorAll('.sym-tag').forEach(t => t.remove());
+
+    if (symptomTags.length === 0) {
+        if (placeholder) placeholder.style.display = '';
+    } else {
+        if (placeholder) placeholder.style.display = 'none';
+        symptomTags.forEach(tag => {
+            const el = document.createElement('span');
+            el.className = 'sym-tag';
+            el.innerHTML = `${tag} <button type="button" class="sym-tag-remove" onclick="removeSymptomTag('${tag.replace(/'/g, "\\'")}')">×</button>`;
+            area.appendChild(el);
+        });
+    }
+
+    if (countText) countText.textContent = `${symptomTags.length} symptom${symptomTags.length !== 1 ? 's' : ''} added`;
+}
+
+function syncSymptomsTextarea() {
+    const textarea = document.getElementById('symptoms');
+    if (textarea) textarea.value = symptomTags.join(', ');
+}
+
+// ==================== AUTOCOMPLETE (wired to sym-input) ====================
+async function handleSymptomsInput(e) {
+    const input = e.target;
+    const suggestionsDiv = document.getElementById('symptoms-suggestions');
+    const currentText = input.value.trim();
+
+    if (currentText.length < 2) {
+        suggestionsDiv.classList.remove('active');
         return;
     }
 
     try {
-        const response = await fetch(`${API_BASE}/patients/${patientId}`);
-        const patient = await response.json();
+        const response = await fetch(`${API_BASE}/diagnosis/symptoms/search?q=${encodeURIComponent(currentText)}`, {
+            headers: setAuthHeaders()
+        });
+        const data = await response.json();
 
-        if (response.ok) {
-            document.getElementById('patient-name').value = patient.name;
+        if (data.symptoms && data.symptoms.length > 0) {
+            suggestionsDiv.innerHTML = '';
+            data.symptoms.forEach(symptom => {
+                const div = document.createElement('div');
+                div.textContent = symptom;
+                div.onclick = () => {
+                    addSymptomTag(symptom);
+                    input.value = '';
+                    suggestionsDiv.classList.remove('active');
+                    input.focus();
+                };
+                suggestionsDiv.appendChild(div);
+            });
+            suggestionsDiv.classList.add('active');
         } else {
-            alert('Patient not found');
-            document.getElementById('patient-name').value = '';
+            suggestionsDiv.classList.remove('active');
         }
     } catch (error) {
-        alert('Error loading patient: ' + error.message);
+        suggestionsDiv.classList.remove('active');
     }
 }
 
+function closeSymptomsDropdown(e) {
+    const suggestionsDiv = document.getElementById('symptoms-suggestions');
+    const symInput = document.getElementById('sym-input');
+    if (!suggestionsDiv) return;
+    if (e && symInput && symInput.contains(e.target)) return;
+    if (e && suggestionsDiv.contains(e.target)) return;
+    suggestionsDiv.classList.remove('active');
+}
+
+// ==================== DIAGNOSIS ====================
 async function handleDiagnosis(e) {
     e.preventDefault();
 
@@ -200,34 +453,57 @@ async function handleDiagnosis(e) {
     const symptoms = document.getElementById('symptoms').value;
     const clinical_notes = document.getElementById('clinical-notes').value;
 
-    if (!registration_id || !symptoms) {
-        alert('Please enter patient ID and symptoms');
+    if (!registration_id) {
+        showInlineError('Please search for and verify a patient first.');
         return;
     }
+    if (!symptoms || symptomTags.length === 0) {
+        showInlineError('Please add at least one symptom before running diagnosis.');
+        return;
+    }
+
+    const btn = document.getElementById('run-diagnosis-btn');
+    const originalHTML = btn.innerHTML;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Analysing symptoms...';
+    btn.disabled = true;
+    btn.classList.add('btn-loading');
 
     try {
         const response = await fetch(`${API_BASE}/diagnosis/predict`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: setAuthHeaders(),
             body: JSON.stringify({
                 registration_id: parseInt(registration_id),
                 symptoms: symptoms,
                 clinical_notes: clinical_notes,
-                top_k: 5  // Request top 5 predictions
+                top_k: 5
             })
         });
 
         const result = await response.json();
 
         if (response.ok) {
-            // Use new response format with primary_diagnosis and differential_diagnoses
             displayDiagnosisResult(result.primary_diagnosis, result.differential_diagnoses, result.treatment);
             loadDashboard();
+            updateStepIndicator(4);
         } else {
-            alert('Error: ' + result.error);
+            showInlineError('Error: ' + (result.error || 'Diagnosis failed. Please try again.'));
         }
     } catch (error) {
-        alert('Error: ' + error.message);
+        showInlineError('Network error: ' + error.message);
+    } finally {
+        btn.innerHTML = originalHTML;
+        btn.disabled = false;
+        btn.classList.remove('btn-loading');
+    }
+}
+
+function showInlineError(message) {
+    const errorEl = document.getElementById('patient-error');
+    if (errorEl) {
+        errorEl.innerHTML = `<i class="fas fa-circle-xmark"></i><span>${message}</span>`;
+        errorEl.style.display = 'flex';
+        errorEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 }
 
@@ -245,18 +521,27 @@ function displayDiagnosisResult(primaryDiagnosis, differentialDiagnoses, treatme
     badge.textContent = primaryDiagnosis.risk_level;
     badge.className = `risk-badge ${risk}`;
 
-    // Display differential diagnoses (top 3 alternatives)
+    // Store for PDF trigger
+    _lastPrimaryDisease = primaryDiagnosis.disease;
+
     const alternativesDiv = document.getElementById('differential-diagnoses');
     if (alternativesDiv && differentialDiagnoses && differentialDiagnoses.length > 0) {
-        const alternativesHTML = `
-            <h4>Differential Diagnoses (Top Alternatives):</h4>
+        const top3 = differentialDiagnoses.slice(0, 3);
+        _lastAltDiseases = top3.map(d => d.disease).join('|');
+
+        alternativesDiv.innerHTML = `
+            <h4>Differential Diagnoses — Top Alternatives</h4>
             <ul>
-                ${differentialDiagnoses.slice(0, 3).map((d, i) => `
-                    <li>${i + 2}. <strong>${d.disease}</strong> - Confidence: ${d.confidence}% | Risk: <span class="risk-badge ${d.risk_level.toLowerCase()}">${d.risk_level}</span></li>
+                ${top3.map((d, i) => `
+                    <li>
+                        <span style="font-weight:600;color:#78716C;min-width:20px;">${i + 2}.</span>
+                        <span style="flex:1;font-weight:500;">${d.disease}</span>
+                        <span style="color:#A8A29E;font-size:12px;">Confidence: ${d.confidence}%</span>
+                        <span class="risk-badge ${d.risk_level.toLowerCase()}" style="font-size:10px;padding:2px 8px;">${d.risk_level}</span>
+                    </li>
                 `).join('')}
             </ul>
         `;
-        alternativesDiv.innerHTML = alternativesHTML;
         alternativesDiv.style.display = 'block';
     }
 
@@ -264,13 +549,78 @@ function displayDiagnosisResult(primaryDiagnosis, differentialDiagnoses, treatme
     resultDiv.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
+// ==================== PDF REPORT ====================
+function triggerPDFReport() {
+    if (!_lastPrimaryDisease) {
+        alert('Please run a diagnosis first.');
+        return;
+    }
+    generateClinicalPDFReport(_lastPrimaryDisease, _lastAltDiseases);
+}
+
+async function generateClinicalPDFReport(primaryDisease, altDiseases) {
+    const registration_id = document.getElementById('patient-id').value;
+    const symptoms = document.getElementById('symptoms').value;
+    const clinical_notes = document.getElementById('clinical-notes').value;
+
+    const diseases = [primaryDisease, ...altDiseases.split('|').filter(d => d)].slice(0, 3);
+
+    if (!registration_id) {
+        alert('Patient ID is missing.');
+        return;
+    }
+
+    const btn = document.getElementById('pdf-report-btn');
+    const originalHTML = btn.innerHTML;
+    btn.disabled = true;
+    btn.classList.add('btn-loading');
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating PDF (5–10 mins)...';
+
+    try {
+        const response = await fetch(`${API_BASE}/diagnosis/generate-report`, {
+            method: 'POST',
+            headers: setAuthHeaders(),
+            body: JSON.stringify({
+                registration_id: parseInt(registration_id),
+                predicted_diseases: diseases,
+                symptoms: symptoms,
+                clinical_notes: clinical_notes
+            })
+        });
+
+        if (response.ok) {
+            const blob = await response.blob();
+            const url = window.URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `CDSS_Report_${diseases[0].replace(/\s+/g, '_')}_${new Date().getTime()}.pdf`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+            showMessage('result-message', 'PDF downloaded successfully!', 'success');
+        } else {
+            const error = await response.json();
+            alert('Failed to generate report: ' + error.error);
+        }
+    } catch (error) {
+        alert('Error: ' + error.message);
+    } finally {
+        btn.disabled = false;
+        btn.classList.remove('btn-loading');
+        btn.innerHTML = originalHTML;
+    }
+}
+
 // ==================== HISTORY ====================
 async function loadHistory() {
     try {
-        const response = await fetch(`${API_BASE}/diagnosis?per_page=50`);
+        const response = await fetch(`${API_BASE}/diagnosis?per_page=50`, {
+            headers: setAuthHeaders()
+        });
         const data = await response.json();
-
         const tbody = document.getElementById('history-body');
+
         if (data.diagnoses && data.diagnoses.length > 0) {
             tbody.innerHTML = data.diagnoses.map(d => `
                 <tr>
@@ -293,8 +643,7 @@ async function loadHistory() {
 function searchHistory() {
     const query = document.getElementById('search-patient').value.toLowerCase();
     document.querySelectorAll('#history-body tr').forEach(row => {
-        const text = row.textContent.toLowerCase();
-        row.style.display = text.includes(query) ? '' : 'none';
+        row.style.display = row.textContent.toLowerCase().includes(query) ? '' : 'none';
     });
 }
 
@@ -305,140 +654,33 @@ function showOrderForm() {
 
 // ==================== REPORTS ====================
 function generateReport(type) {
-    const reportNames = {
+    const names = {
         demographics: 'Patient Demographics Report',
         diseases: 'Disease Distribution Report',
         monthly: 'Monthly Statistics Report',
         risk: 'Risk Analysis Report'
     };
-
-    alert(`Generating ${reportNames[type]}...`);
-    // TODO: Implement report generation
+    alert(`Generating ${names[type]}...`);
 }
 
 // ==================== ADMIN ====================
-function backupDatabase() {
-    alert('Backup initiated. This may take a few minutes...');
-    // TODO: Call backend backup endpoint
-}
-
-function optimizeDatabase() {
-    alert('Database optimization started...');
-    // TODO: Call backend optimize endpoint
-}
-
-function trainModel() {
-    alert('Model retraining started. This may take 5-10 minutes...');
-    // TODO: Call backend model training endpoint
-}
-
+function backupDatabase() { alert('Backup initiated. This may take a few minutes...'); }
+function optimizeDatabase() { alert('Database optimization started...'); }
+function trainModel() { alert('Model retraining started. This may take 5–10 minutes...'); }
 function viewModelStats() {
-    alert('Model Statistics:\n\n' +
-          'Algorithm: RandomForest\n' +
-          'Accuracy: 65%\n' +
-          'Features: 378 symptoms\n' +
-          'Classes: 726 diseases\n' +
-          'Training Samples: 50,000');
+    alert('Model Statistics:\n\nAlgorithm: RandomForest\nAccuracy: 65%\nFeatures: 378 symptoms\nClasses: 726 diseases\nTraining Samples: 50,000');
 }
+function manageUsers() { alert('User management interface coming soon!'); }
+function viewLogs() { alert('Activity logs and audit trail coming soon!'); }
+function resetPasswords() { alert('Password reset: Coming soon!'); }
+function viewAuditLog() { alert('Audit trail: Coming soon!'); }
 
-function manageUsers() {
-    alert('User management interface coming soon!');
-}
-
-function viewLogs() {
-    alert('Activity logs and audit trail coming soon!');
-}
-
-function resetPasswords() {
-    alert('Password reset: Coming soon!');
-}
-
-function viewAuditLog() {
-    alert('Audit trail: Coming soon!');
-}
-
-// ==================== SYMPTOM AUTOCOMPLETE ====================
-async function handleSymptomsInput(e) {
-    const input = e.target;
-    const suggestionsDiv = document.getElementById('symptoms-suggestions');
-    
-    // Get the last symptom being typed
-    const text = input.value;
-    const lastComma = text.lastIndexOf(',');
-    const currentText = text.substring(lastComma + 1).trim();
-    
-    // Don't search if less than 2 characters
-    if (currentText.length < 2) {
-        suggestionsDiv.classList.remove('active');
-        return;
-    }
-    
-    try {
-        const response = await fetch(`${API_BASE}/diagnosis/symptoms/search?q=${encodeURIComponent(currentText)}`);
-        const data = await response.json();
-        
-        if (data.symptoms && data.symptoms.length > 0) {
-            displaySymptomSuggestions(data.symptoms, input, currentText);
-        } else {
-            suggestionsDiv.classList.remove('active');
-        }
-    } catch (error) {
-        console.error('Error fetching symptoms:', error);
-        suggestionsDiv.classList.remove('active');
-    }
-}
-
-function displaySymptomSuggestions(symptoms, input, currentText) {
-    const suggestionsDiv = document.getElementById('symptoms-suggestions');
-    
-    suggestionsDiv.innerHTML = '';
-    
-    symptoms.forEach(symptom => {
-        const suggestionEl = document.createElement('div');
-        suggestionEl.textContent = symptom;
-        suggestionEl.onclick = () => selectSymptom(symptom, input);
-        suggestionsDiv.appendChild(suggestionEl);
-    });
-    
-    suggestionsDiv.classList.add('active');
-}
-
-function selectSymptom(symptom, input) {
-    const text = input.value;
-    const lastComma = text.lastIndexOf(',');
-    
-    // Replace the current text being typed with the selected symptom
-    let newText;
-    if (lastComma === -1) {
-        newText = symptom + ', ';
-    } else {
-        newText = text.substring(0, lastComma + 1) + ' ' + symptom + ', ';
-    }
-    
-    input.value = newText;
-    
-    // Close suggestions
-    document.getElementById('symptoms-suggestions').classList.remove('active');
-    
-    // Focus back on input
-    input.focus();
-}
-
-function closeSymptomsDropdown(e) {
-    const suggestionsDiv = document.getElementById('symptoms-suggestions');
-    const symptomsInput = document.getElementById('symptoms');
-    
-    if (symptomsInput && !symptomsInput.contains(e.target) && !suggestionsDiv.contains(e.target)) {
-        suggestionsDiv.classList.remove('active');
-    }
-}
-
-// ==================== UTILITY FUNCTIONS ====================
+// ==================== UTILITY ====================
 function showMessage(elementId, text, type) {
     const el = document.getElementById(elementId);
+    if (!el) return;
     el.textContent = text;
     el.className = `message ${type}`;
-    setTimeout(() => {
-        el.className = 'message';
-    }, 5000);
+    el.style.display = 'flex';
+    setTimeout(() => { el.className = 'message'; el.style.display = 'none'; }, 5000);
 }
