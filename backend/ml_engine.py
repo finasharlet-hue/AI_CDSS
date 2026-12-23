@@ -1,10 +1,10 @@
 """Machine learning engine for diagnosis prediction"""
-import pandas as pd
 import numpy as np
 import joblib
 import os
 import logging
 from difflib import get_close_matches
+from flask import current_app, has_app_context
 
 logger = logging.getLogger(__name__)
 
@@ -56,9 +56,9 @@ class DiagnosisEngine:
             logger.info(f"Feature vector: {feature_vector}, Total symptoms matched: {total_symptoms}")
             
             # Predict
-            df = pd.DataFrame([feature_vector], columns=self.available_symptoms)
-            prediction = self._to_python_type(self.model.predict(df)[0])
-            probabilities = self.model.predict_proba(df)[0]
+            features = np.array([feature_vector])
+            prediction = self._to_python_type(self.model.predict(features)[0])
+            probabilities = self.model.predict_proba(features)[0]
             
             # Normalize confidence for top prediction
             max_prob = float(max(probabilities))
@@ -100,8 +100,8 @@ class DiagnosisEngine:
             logger.info(f"Feature vector: {feature_vector}, Total symptoms matched: {total_symptoms}")
             
             # Get predictions with probabilities
-            df = pd.DataFrame([feature_vector], columns=self.available_symptoms)
-            probabilities = self.model.predict_proba(df)[0]
+            features = np.array([feature_vector])
+            probabilities = self.model.predict_proba(features)[0]
             class_labels = self.model.classes_
             
             # Get top K predictions
@@ -284,5 +284,11 @@ def init_engine(app):
     return diagnosis_engine
 
 def get_engine():
-    """Get the diagnosis engine"""
+    """Get the diagnosis engine, loading the model on first use."""
+    global diagnosis_engine
+    if diagnosis_engine is None:
+        if os.environ.get('SKIP_ML_INIT'):
+            return None
+        if has_app_context():
+            init_engine(current_app)
     return diagnosis_engine

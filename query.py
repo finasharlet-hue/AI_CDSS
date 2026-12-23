@@ -3,8 +3,6 @@ import re
 import json
 import logging
 import requests
-from sentence_transformers import SentenceTransformer
-from qdrant_client import QdrantClient
 from dotenv import load_dotenv
 
 logger = logging.getLogger(__name__)
@@ -13,6 +11,7 @@ load_dotenv('.env')
 COLLECTION_NAME = "statpearls"
 DB_PATH = "textbooks/medical_qdrant.db"
 MODEL_NAME = "all-MiniLM-L6-v2"
+FASTEMBED_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 TOP_K = 15
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
@@ -48,10 +47,15 @@ def get_rag_resources():
     global _embedder, _qdrant
 
     if _embedder is None:
-        logger.info(f"Loading SentenceTransformer: {MODEL_NAME}")
-        _embedder = SentenceTransformer(MODEL_NAME)
+        from fastembed import TextEmbedding
+        logger.info(f"Loading fastembed model: {FASTEMBED_MODEL}")
+        _embedder = TextEmbedding(
+            model_name=FASTEMBED_MODEL,
+            threads=int(os.getenv("FASTEMBED_THREADS", "2")),
+        )
 
     if _qdrant is None:
+        from qdrant_client import QdrantClient
         logger.info(f"Connecting to Qdrant: {DB_PATH}")
         _qdrant = QdrantClient(path=DB_PATH)
 
@@ -59,6 +63,11 @@ def get_rag_resources():
         logger.error("OPEN_ROUTER not set in environment")
 
     return _embedder, _qdrant
+
+
+def _embed_text(embedder, text: str) -> list:
+    """Return one embedding vector for the text."""
+    return next(iter(embedder.embed([text]))).tolist()
 
 
 def build_context(results: list) -> str:
@@ -95,7 +104,7 @@ def query(
 
     # Use the disease name directly for the most flexible vector match
     logger.info(f"Encoding query: {question}")
-    query_vector = embedder.encode(question).tolist()
+    query_vector = _embed_text(embedder, question)
 
     hits = qdrant.query_points(
         collection_name=collection_name,
@@ -201,7 +210,7 @@ def retrieve_disease_report(question: str, top_k: int = 15) -> str:
     embedder, qdrant = get_rag_resources()
 
     logger.info(f"Encoding report query: {question}")
-    query_vector = embedder.encode(question).tolist()
+    query_vector = _embed_text(embedder, question)
     hits = qdrant.query_points(
         collection_name=COLLECTION_NAME,
         query=query_vector,

@@ -7,13 +7,14 @@ from pathlib import Path
 
 from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, PointStruct, VectorParams
-from sentence_transformers import SentenceTransformer
+from fastembed import TextEmbedding
 
 ROOT = Path(__file__).parent
 SOURCE_FILE = ROOT / "statpearls_diseases.json"
 DB_PATH = str(ROOT / "textbooks" / "medical_qdrant.db")
 COLLECTION_NAME = "statpearls"
-MODEL_NAME = "all-MiniLM-L6-v2"
+MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
+EMBEDDING_DIM = 384
 
 # Sections to index from each disease entry
 SECTIONS = [
@@ -90,8 +91,8 @@ def main():
     print(f"Prepared {len(docs)} chunks from StatPearls data")
 
     print(f"Loading embedding model: {MODEL_NAME}")
-    embedder = SentenceTransformer(MODEL_NAME)
-    dim = embedder.get_sentence_embedding_dimension()
+    embedder = TextEmbedding(model_name=MODEL_NAME)
+    dim = EMBEDDING_DIM
 
     os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
     client = QdrantClient(path=DB_PATH)
@@ -108,7 +109,7 @@ def main():
     batch_size = 64
     for start in range(0, len(texts), batch_size):
         batch = texts[start:start + batch_size]
-        vectors = embedder.encode(batch, show_progress_bar=False).tolist()
+        vectors = [v.tolist() for v in embedder.embed(batch)]
         points = []
         for offset, vector in enumerate(vectors):
             doc = docs[start + offset]

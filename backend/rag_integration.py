@@ -42,6 +42,14 @@ def get_rag_output_for_disease(disease_name: str) -> str:
         return _LLM_CACHE[cache_key]
 
     try:
+        # Use the fast local StatPearls report unless the LLM is enabled
+        if os.environ.get("ENABLE_LLM_RAG", "0") != "1":
+            logger.info(f"Building local retrieval report for: {disease_name}")
+            result = retrieve_disease_report(disease_name)
+            if result:
+                _LLM_CACHE[cache_key] = result
+                return result
+
         logger.info(f"Querying RAG for: {disease_name}")
         # Use the query module directly with retry logic
         attempt = 0

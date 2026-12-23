@@ -5,8 +5,6 @@ from flask import Flask, jsonify, render_template, send_from_directory
 from flask_cors import CORS
 from .config import config
 from .models import db, Patient, Diagnosis, Treatment
-from .ml_engine import init_engine
-from .rag_integration import warmup_rag
 from .routes import auth_bp, patients_bp, diagnosis_bp, reports_bp
 
 # Configure logging
@@ -16,8 +14,10 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-def create_app(config_name='development'):
+def create_app(config_name=None):
     """Application factory function"""
+    if config_name is None:
+        config_name = os.environ.get('FLASK_ENV', 'development')
     
     # Get paths relative to this file's location
     basedir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -43,16 +43,7 @@ def create_app(config_name='development'):
     with app.app_context():
         db.create_all()
         logger.info("Database tables created")
-        
-        # Skip ML initialization if requested (for faster setup)
-        if not os.environ.get('SKIP_ML_INIT'):
-            # Initialize ML engine
-            init_engine(app)
-            logger.info("ML engine initialized")
-            
-            # Warmup RAG
-            warmup_rag()
-            logger.info("RAG warmup complete")
+        # ML model and RAG load lazily on first diagnosis request
     
     # Register blueprints
     app.register_blueprint(auth_bp)
