@@ -1,14 +1,12 @@
-FROM python:3.10-slim
+FROM python:3.11-slim
 
 WORKDIR /app
+
+ENV PYTHONUNBUFFERED=1
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-EXPOSE 5000
-
-ENV PYTHONUNBUFFERED=1
-
-CMD ["gunicorn", "--bind", "0.0.0.0:5000", "backend.app:create_app()"]
+CMD gunicorn --bind 0.0.0.0:${PORT:-5000} --workers 1 --threads 4 --timeout 300 "backend.app:create_app()"
