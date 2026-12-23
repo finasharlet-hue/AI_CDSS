@@ -18,11 +18,11 @@ let patientSearchTimer = null;
 
 // ==================== AUTHENTICATION ====================
 function getToken() {
-    return localStorage.getItem('token');
+    return sessionStorage.getItem('token');
 }
 
 function getUser() {
-    const user = localStorage.getItem('user');
+    const user = sessionStorage.getItem('user');
     return user ? JSON.parse(user) : null;
 }
 
@@ -52,7 +52,9 @@ function updateUserDisplay() {
 }
 
 function logout() {
-    // Clear localStorage
+    // Clear session data
+    sessionStorage.removeItem('token');
+    sessionStorage.removeItem('user');
     localStorage.removeItem('token');
     localStorage.removeItem('user');
 
