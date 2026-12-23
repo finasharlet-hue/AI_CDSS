@@ -273,9 +273,7 @@
     </div>
 
     <script>
-        const API_BASE = (window.location.port === '5000')
-            ? window.location.origin + '/api'
-            : 'http://localhost:5000/api';
+        const API_BASE = window.location.origin + '/api';
         let currentEditUserId = null;
 
         // ==================== AUTHENTICATION ====================

@@ -1,9 +1,7 @@
 /* ==================== CDSS Main Application JavaScript ==================== */
 
-// Use the same origin when served by Flask (port 5000), else local Flask API
-const API_BASE = (window.location.port === '5000')
-    ? window.location.origin + '/api'
-    : 'http://localhost:5000/api';
+// Always use the same origin that served this page
+const API_BASE = window.location.origin + '/api';
 
 // Global symptom tag state
 let symptomTags = [];

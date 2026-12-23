@@ -457,7 +457,6 @@
                         {% if demo_mode %}
                         <div class="auth-divider" aria-hidden="true"><span>or</span></div>
                         <button type="button" class="auth-btn auth-btn-secondary" id="demoBtn">Use demo account</button>
-                        <p class="demo-login">Demo login: {{ demo_username }} / {{ demo_password }}</p>
                         {% endif %}
                     </form>
                 </div>
@@ -485,10 +484,8 @@
     </div>
 
     <script>
-        // Use the same origin when served by Flask (port 5000), else local Flask API
-        const API_BASE = (window.location.port === '5000')
-            ? window.location.origin + '/api'
-            : 'http://localhost:5000/api';
+        // Always use the same origin that served this page
+        const API_BASE = window.location.origin + '/api';
 
         const form = document.getElementById('loginForm');
         const usernameInput = document.getElementById('username');
