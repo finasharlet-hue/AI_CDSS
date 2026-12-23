@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AI Clinical Decision Support System</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="/css/style.css">
 </head>
@@ -13,23 +16,20 @@
         <aside class="sidebar">
             <div class="sidebar-header">
                 <div class="logo">
-                    <i class="fas fa-heartbeat"></i>
+                    <i class="fas fa-heart-pulse"></i>
                     <span>CDSS</span>
                 </div>
-                <button class="toggle-sidebar" id="toggle-btn">
-                    <i class="fas fa-times"></i>
+                <button class="toggle-sidebar" id="toggle-btn" aria-label="Close menu">
+                    <i class="fas fa-xmark"></i>
                 </button>
             </div>
 
-            <nav class="sidebar-nav">
+            <nav class="sidebar-nav" aria-label="Main">
                 <ul class="nav-list">
-                    <li class="nav-section-label">Overview</li>
                     <li><a href="#" data-tab="dashboard" class="nav-item active">
-                        <i class="fas fa-grid-2"></i>
+                        <i class="fas fa-table-columns"></i>
                         <span>Dashboard</span>
                     </a></li>
-
-                    <li class="nav-section-label">Patients</li>
                     <li><a href="#" data-tab="registration" class="nav-item">
                         <i class="fas fa-user-plus"></i>
                         <span>Registration</span>
@@ -38,14 +38,12 @@
                         <i class="fas fa-file-lines"></i>
                         <span>Patient History</span>
                     </a></li>
-
-                    <li class="nav-section-label">Clinical</li>
                     <li><a href="#" data-tab="diagnosis" class="nav-item">
-                        <i class="fas fa-brain"></i>
-                        <span>Clinical AI</span>
+                        <i class="fas fa-stethoscope"></i>
+                        <span>Diagnosis</span>
                     </a></li>
                     <li><a href="#" data-tab="reports" class="nav-item">
-                        <i class="fas fa-chart-bar"></i>
+                        <i class="fas fa-chart-column"></i>
                         <span>Reports</span>
                     </a></li>
                 </ul>
@@ -53,20 +51,15 @@
 
             <div class="sidebar-footer">
                 <div class="user-info" id="user-info">
-                    <i class="fas fa-circle-user"></i>
-                    <div>
-                        <div style="font-size:0.85rem;font-weight:500;color:rgba(255,255,255,0.75);" id="user-name">Guest</div>
-                        <div style="font-size:0.72rem;color:rgba(255,255,255,0.3);" id="user-role">Not logged in</div>
-                    </div>
+                    <div class="user-name" id="user-name">Guest</div>
+                    <div class="user-role" id="user-role">Not logged in</div>
                 </div>
-                <button id="logout-btn" class="btn btn-secondary" style="width:100%;margin-top:10px;">
-                    <i class="fas fa-sign-out-alt"></i> Logout
-                </button>
+                <button type="button" id="logout-btn" class="logout-link">Log out</button>
             </div>
         </aside>
 
         <!-- Mobile Menu Toggle -->
-        <button class="mobile-menu-toggle" id="mobile-toggle">
+        <button class="mobile-menu-toggle" id="mobile-toggle" aria-label="Open menu">
             <i class="fas fa-bars"></i>
         </button>
 
@@ -79,41 +72,59 @@
                 <div class="header">
                     <div>
                         <h2>Dashboard</h2>
-                        <div style="font-size:0.78rem;color:#A8A29E;margin-top:3px;">Clinical overview &amp; recent activity</div>
+                        <p id="timestamp" class="timestamp"></p>
                     </div>
-                    <p id="timestamp" class="timestamp"></p>
+                    <div class="header-actions">
+                        <button type="button" class="btn btn-secondary" onclick="switchTab('registration')">
+                            <i class="fas fa-user-plus"></i> Register patient
+                        </button>
+                        <button type="button" class="btn btn-primary" onclick="switchTab('diagnosis')">
+                            <i class="fas fa-stethoscope"></i> New diagnosis
+                        </button>
+                    </div>
                 </div>
-                <div class="stats-grid">
-                    <div class="stat-card">
-                        <div style="width:38px;height:38px;border-radius:9px;background:#FEF3C7;display:flex;align-items:center;justify-content:center;margin-bottom:10px;">
-                            <i class="fas fa-users" style="color:#D97706;font-size:0.95rem;"></i>
-                        </div>
-                        <h3 id="total-patients">0</h3>
-                        <p>Registered Patients</p>
+
+                <div class="summary-strip" role="group" aria-label="Clinical summary">
+                    <div class="summary-item">
+                        <span class="summary-label">Registered patients</span>
+                        <span class="summary-value" id="total-patients">0</span>
                     </div>
-                    <div class="stat-card">
-                        <div style="width:38px;height:38px;border-radius:9px;background:#D1FAE5;display:flex;align-items:center;justify-content:center;margin-bottom:10px;">
-                            <i class="fas fa-wave-square" style="color:#059669;font-size:0.95rem;"></i>
-                        </div>
-                        <h3 id="total-diagnoses">0</h3>
-                        <p>Diagnoses Made</p>
+                    <div class="summary-item">
+                        <span class="summary-label">AI analyses run</span>
+                        <span class="summary-value" id="total-diagnoses">0</span>
                     </div>
-                    <div class="stat-card">
-                        <div style="width:38px;height:38px;border-radius:9px;background:#FEE2E2;display:flex;align-items:center;justify-content:center;margin-bottom:10px;">
-                            <i class="fas fa-bolt" style="color:#DC2626;font-size:0.95rem;"></i>
-                        </div>
-                        <h3 id="critical-cases">0</h3>
-                        <p>Critical Cases</p>
+                    <div class="summary-item">
+                        <span class="summary-label">Critical cases</span>
+                        <span class="summary-value" id="critical-cases">0</span>
                     </div>
                 </div>
 
                 <div class="recent-diagnoses">
-                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
-                        <h3 style="margin-bottom:0;">Recent Diagnoses</h3>
-                        <a href="#" data-tab="history" class="nav-item" style="font-size:0.8rem;color:#D97706;padding:0;background:none;border:none;text-decoration:none;" onclick="switchTab('history');return false;">View all →</a>
+                    <div class="recent-diagnoses-head">
+                        <h3>Recent AI results</h3>
+                        <a href="#" data-tab="history" class="link-more">View all</a>
                     </div>
-                    <div id="recent-list" class="diagnosis-list">
-                        <p class="placeholder">No diagnoses yet</p>
+
+                    <div id="recent-loading" class="recent-state" role="status">Loading recent results…</div>
+                    <div id="recent-error" class="recent-state recent-state-error" role="alert" hidden>
+                        <span>Could not load recent results.</span>
+                        <button type="button" class="btn btn-secondary" id="recent-retry-btn">Retry</button>
+                    </div>
+                    <div id="recent-empty" class="recent-state" hidden>No results yet. Run an analysis to see it here.</div>
+
+                    <div id="recent-table-wrap" class="recent-table-wrap" hidden>
+                        <table class="results-table">
+                            <thead>
+                                <tr>
+                                    <th>Patient</th>
+                                    <th>Suggested condition</th>
+                                    <th class="col-confidence-head">Confidence</th>
+                                    <th>Risk</th>
+                                    <th>Date</th>
+                                </tr>
+                            </thead>
+                            <tbody id="recent-body"></tbody>
+                        </table>
                     </div>
                 </div>
             </div>
@@ -123,53 +134,53 @@
                 <div class="header">
                     <div>
                         <h2>Register New Patient</h2>
-                        <div style="font-size:0.78rem;color:#A8A29E;margin-top:3px;">Add a new patient to the system</div>
+                        <div class="page-subtitle">Add a new patient to the system</div>
                     </div>
                 </div>
                 <form id="registration-form" class="form-grid">
                     <div class="form-group">
-                        <label>Full Name *</label>
-                        <input type="text" name="name" placeholder="e.g. Jane Doe" required>
+                        <label for="reg-name">Full Name *</label>
+                        <input id="reg-name" type="text" name="name" placeholder="e.g. Jane Doe" required>
                     </div>
                     <div class="form-group">
-                        <label>Date of Birth *</label>
-                        <input type="date" name="date_of_birth" required>
+                        <label for="reg-dob">Date of Birth *</label>
+                        <input id="reg-dob" type="date" name="date_of_birth" required>
                     </div>
                     <div class="form-group">
-                        <label>Gender</label>
-                        <select name="gender">
+                        <label for="reg-gender">Gender</label>
+                        <select id="reg-gender" name="gender">
                             <option>Male</option>
                             <option>Female</option>
                             <option>Other</option>
                         </select>
                     </div>
                     <div class="form-group">
-                        <label>National ID</label>
-                        <input type="text" name="nid" placeholder="National identification number">
+                        <label for="reg-nid">National ID</label>
+                        <input id="reg-nid" type="text" name="nid" placeholder="National identification number">
                     </div>
                     <div class="form-group">
-                        <label>Phone</label>
-                        <input type="tel" name="phone" placeholder="+254 700 000 000">
+                        <label for="reg-phone">Phone</label>
+                        <input id="reg-phone" type="tel" name="phone" placeholder="+254 700 000 000">
                     </div>
                     <div class="form-group">
-                        <label>Email</label>
-                        <input type="email" name="email" placeholder="patient@email.com">
+                        <label for="reg-email">Email</label>
+                        <input id="reg-email" type="email" name="email" placeholder="patient@email.com">
                     </div>
                     <div class="form-group">
-                        <label>Address</label>
-                        <input type="text" name="address" placeholder="Street, City">
+                        <label for="reg-address">Address</label>
+                        <input id="reg-address" type="text" name="address" placeholder="Street, City">
                     </div>
                     <div class="form-group">
-                        <label>Emergency Contact</label>
-                        <input type="tel" name="emergency_contact" placeholder="+254 700 000 000">
+                        <label for="reg-emergency">Emergency Contact</label>
+                        <input id="reg-emergency" type="tel" name="emergency_contact" placeholder="+254 700 000 000">
                     </div>
                     <div class="form-group">
-                        <label>Insurance / NHIF</label>
-                        <input type="text" name="insurance" placeholder="Insurance or NHIF number">
+                        <label for="reg-insurance">Insurance / NHIF</label>
+                        <input id="reg-insurance" type="text" name="insurance" placeholder="Insurance or NHIF number">
                     </div>
                     <div class="form-group">
-                        <label>Blood Type</label>
-                        <select name="blood_type">
+                        <label for="reg-blood">Blood Type</label>
+                        <select id="reg-blood" name="blood_type">
                             <option>A+</option>
                             <option>A-</option>
                             <option>B+</option>
@@ -181,234 +192,207 @@
                         </select>
                     </div>
                     <div class="form-group">
-                        <label>Allergies</label>
-                        <textarea name="allergies" rows="2" placeholder="List known allergies..."></textarea>
+                        <label for="reg-allergies">Allergies</label>
+                        <textarea id="reg-allergies" name="allergies" rows="2" placeholder="List known allergies..."></textarea>
                     </div>
                     <div class="form-group">
-                        <label>Genetic Condition</label>
-                        <textarea name="genetic_condition" rows="2" placeholder="Family history of genetic conditions, hereditary diseases..."></textarea>
+                        <label for="reg-genetic">Genetic Condition</label>
+                        <textarea id="reg-genetic" name="genetic_condition" rows="2" placeholder="Family history of genetic conditions, hereditary diseases..."></textarea>
                     </div>
                     <div class="form-group">
-                        <label>Status</label>
-                        <select name="status">
+                        <label for="reg-status">Status</label>
+                        <select id="reg-status" name="status">
                             <option>Outpatient</option>
                             <option>Inpatient</option>
                             <option>Emergency</option>
                         </select>
                     </div>
-                    <div style="grid-column:1/-1;display:flex;gap:0.75rem;">
+                    <div class="form-actions">
                         <button type="submit" class="btn btn-primary"><i class="fas fa-user-plus"></i> Register Patient</button>
                         <button type="reset" class="btn btn-secondary"><i class="fas fa-rotate-left"></i> Clear</button>
                     </div>
                 </form>
-                <div id="registration-message" class="message"></div>
+                <div id="registration-message" class="message" role="status"></div>
             </div>
 
             <!-- Diagnosis Tab -->
             <div id="diagnosis" class="tab-content">
                 <div class="header">
                     <div>
-                        <h2>AI Diagnosis</h2>
-                        <div style="font-size:0.78rem;color:#A8A29E;margin-top:3px;">ML-powered differential diagnosis · 378+ symptoms · 726 disease classes</div>
-                    </div>
-                    <div style="background:#1C1917;color:#FCD34D;font-size:11px;padding:5px 12px;border-radius:6px;border:0.5px solid rgba(217,119,6,0.3);font-weight:500;letter-spacing:0.3px;">
-                        <i class="fas fa-brain" style="margin-right:5px;color:#F59E0B;"></i>Clinical AI Engine
+                        <h2>Diagnosis</h2>
+                        <div class="page-subtitle">Decision support from patient symptoms</div>
                     </div>
                 </div>
 
-                <!-- Step Progress Indicator -->
-                <div class="diagnosis-steps">
-                    <div class="dstep" id="dstep-1">
-                        <div class="dstep-num">1</div>
-                        <span class="dstep-label">Patient</span>
-                    </div>
-                    <div class="dstep-line"></div>
-                    <div class="dstep" id="dstep-2">
-                        <div class="dstep-num">2</div>
-                        <span class="dstep-label">Symptoms</span>
-                    </div>
-                    <div class="dstep-line"></div>
-                    <div class="dstep" id="dstep-3">
-                        <div class="dstep-num">3</div>
-                        <span class="dstep-label">Notes</span>
-                    </div>
-                    <div class="dstep-line"></div>
-                    <div class="dstep" id="dstep-4">
-                        <div class="dstep-num">4</div>
-                        <span class="dstep-label">Diagnose</span>
-                    </div>
-                </div>
+                <div class="diag-layout">
+                    <div class="diag-main">
+                    <!-- Left: input form -->
+                    <form id="diagnosis-form" class="diag-form" novalidate>
 
-                <form id="diagnosis-form">
+                        <!-- Patient -->
+                        <section class="form-section">
+                            <h3 class="section-title">Patient</h3>
 
-                    <!-- Step 1: Patient Lookup -->
-                    <div class="diag-card" id="diag-step-1">
-                        <div class="diag-card-label">
-                            <span class="diag-step-badge">Step 1</span>
-                            Find patient
-                        </div>
-                        <div class="patient-lookup-row">
-                            <div class="form-group" style="max-width:260px;">
-                                <label>Registration ID *</label>
-                                <input type="number" id="patient-id" placeholder="e.g. 1, 2, 3..." required>
+                            <div class="patient-search-row" id="patient-search-row">
+                                <div class="field patient-field">
+                                    <label for="patient-id">Patient name or registration ID</label>
+                                    <input type="text" id="patient-id" name="registration_id" placeholder="e.g. Jane Doe or 1" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="patient-suggestions">
+                                    <div id="patient-suggestions" class="autocomplete-suggestions patient-suggestions" role="listbox" aria-label="Patient suggestions"></div>
+                                </div>
+                                <button type="button" class="btn btn-secondary" id="find-patient-btn" onclick="loadPatientInfo()">
+                                    <i class="fas fa-magnifying-glass"></i> Find patient
+                                </button>
                             </div>
-                            <button type="button" class="btn btn-dark" onclick="loadPatientInfo()">
-                                <i class="fas fa-search"></i> Search Patient
+                            <p class="helper-text">Enter a registration ID, or type at least 2 letters of the name.</p>
+
+                            <div id="patient-error" class="inline-alert inline-alert-error" role="alert" hidden></div>
+
+                            <div id="patient-found-card" class="patient-bar" hidden>
+                                <div class="patient-bar-head">
+                                    <span class="patient-bar-name" id="pf-name"></span>
+                                    <button type="button" class="link-btn" id="pf-change" onclick="clearPatient()">Change</button>
+                                </div>
+                                <dl class="patient-bar-meta">
+                                    <div><dt>Age</dt><dd id="pf-age">—</dd></div>
+                                    <div><dt>Sex</dt><dd id="pf-sex">—</dd></div>
+                                    <div><dt>Registration ID</dt><dd id="pf-id">—</dd></div>
+                                    <div><dt>Allergies</dt><dd id="pf-allergies">—</dd></div>
+                                </dl>
+                            </div>
+
+                            <!-- Hidden field still used by app.js -->
+                            <input type="text" id="patient-name" name="patient_name" hidden readonly>
+                        </section>
+
+                        <!-- Symptoms -->
+                        <section class="form-section">
+                            <h3 class="section-title">Symptoms</h3>
+                            <div class="field">
+                                <label for="sym-input" class="sr-only">Symptoms</label>
+                                <div class="sym-combobox" id="sym-combobox">
+                                    <span class="sym-tags" id="sym-tag-area"></span>
+                                    <input type="text" id="sym-input" placeholder="Search symptoms"
+                                           autocomplete="off" role="combobox" aria-autocomplete="list"
+                                           aria-expanded="false" aria-controls="symptoms-suggestions">
+                                </div>
+                                <div id="symptoms-suggestions" class="autocomplete-suggestions" role="listbox" aria-label="Symptom suggestions"></div>
+                                <p class="helper-text" id="sym-helper">Type to search, press Enter to add.</p>
+                            </div>
+                            <!-- Hidden textarea that app.js reads -->
+                            <textarea id="symptoms" name="symptoms" hidden></textarea>
+                        </section>
+
+                        <!-- Clinical notes -->
+                        <section class="form-section">
+                            <div class="field">
+                                <label for="clinical-notes">Clinical notes (optional)</label>
+                                <textarea id="clinical-notes" name="clinical_notes" rows="4" placeholder="Vitals, observations, prior conditions, current medications"></textarea>
+                            </div>
+                        </section>
+
+                        <div class="diag-submit-row">
+                            <p class="helper-text" id="diag-status-text" role="status">Add a patient and at least one symptom</p>
+                            <button type="submit" class="btn btn-primary" id="run-diagnosis-btn" disabled>Run analysis</button>
+                        </div>
+                    </form>
+
+                    <!-- Primary condition panel (below the analysis form) -->
+                    <section id="primary-panel" class="primary-panel" aria-label="Primary condition" hidden>
+
+                        <!-- Analysis animation -->
+                        <div id="primary-loading" class="primary-loading" role="status" aria-live="polite">
+                            <div class="medical-loader">
+                                <span class="pulse-ring"></span>
+                                <span class="pulse-ring pulse-ring-2"></span>
+                                <span class="pulse-core"><i class="fas fa-heart-pulse"></i></span>
+                            </div>
+                            <svg class="ecg-svg" viewBox="0 0 320 64" preserveAspectRatio="none" aria-hidden="true">
+                                <path class="ecg-track" d="M0 32 H64 L76 32 L84 10 L94 54 L102 32 H136 L148 32 L156 20 L164 44 L170 32 H320" />
+                                <path class="ecg-trace" d="M0 32 H64 L76 32 L84 10 L94 54 L102 32 H136 L148 32 L156 20 L164 44 L170 32 H320" />
+                            </svg>
+                            <p class="primary-loading-title">Analysing patient data…</p>
+                            <p class="primary-loading-sub">Reviewing symptoms, matching conditions and preparing clinical guidance.</p>
+                        </div>
+
+                        <!-- Primary condition details -->
+                        <div id="primary-content" hidden>
+                            <div class="primary-head">
+                                <div>
+                                    <p class="primary-kicker">Primary condition</p>
+                                    <h3 class="primary-name" id="result-disease">—</h3>
+                                </div>
+                                <div class="primary-stats">
+                                    <div class="primary-stat">
+                                        <span class="primary-stat-label">Score</span>
+                                        <span class="primary-stat-value" id="result-confidence">—</span>
+                                    </div>
+                                    <div class="primary-stat">
+                                        <span class="primary-stat-label">Risk level</span>
+                                        <span class="primary-stat-value" id="result-risk">—</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="primary-block">
+                                <h4><i class="fas fa-notes-medical"></i> Treatment</h4>
+                                <div id="result-treatment" class="primary-text">—</div>
+                            </div>
+                            <div class="primary-block">
+                                <h4><i class="fas fa-pills"></i> Medication</h4>
+                                <div id="result-medication" class="primary-text">—</div>
+                            </div>
+
+                            <div class="result-actions">
+                                <button type="button" class="btn btn-primary" id="pdf-report-btn" onclick="triggerPDFReport()">
+                                    <i class="fas fa-file-medical"></i> Download clinical PDF report
+                                </button>
+                            </div>
+                            <div id="result-message" class="message" role="status" hidden></div>
+                        </div>
+                    </section>
+                    </div><!-- end diag-main -->
+
+                    <!-- Right: sticky brief results panel -->
+                    <aside class="diag-results" aria-label="Analysis results">
+                        <div class="results-head">
+                            <h3 class="section-title">Results</h3>
+                        </div>
+
+                        <!-- Empty state -->
+                        <div id="results-empty" class="results-state">
+                            <p>Ranked conditions will appear here after you run the analysis.</p>
+                        </div>
+
+                        <!-- Loading state -->
+                        <div id="results-loading" class="results-state results-loading" role="status" aria-live="polite" hidden>
+                            <span class="sr-only">Running analysis</span>
+                            <div class="mini-loader" aria-hidden="true">
+                                <i class="fas fa-stethoscope"></i>
+                                <span class="mini-loader-line"></span>
+                            </div>
+                            <p class="mini-loader-text">Analysing…</p>
+                        </div>
+
+                        <!-- Error state -->
+                        <div id="results-error" class="results-state results-state-error" role="alert" hidden>
+                            <p id="results-error-text">Analysis failed. Check the connection and try again.</p>
+                            <button type="button" class="btn btn-secondary" id="results-retry-btn">
+                                <i class="fas fa-rotate-right"></i> Retry
                             </button>
                         </div>
-                        <!-- Patient not found error -->
-                        <div id="patient-error" class="inline-alert inline-alert-error" style="display:none;">
-                            <i class="fas fa-circle-xmark"></i>
-                            <span>No patient found with that ID. Please check and try again.</span>
-                        </div>
-                        <!-- Patient found card -->
-                        <div id="patient-found-card" class="patient-found-card" style="display:none;">
-                            <div class="pf-avatar" id="pf-avatar">PJ</div>
-                            <div class="pf-info">
-                                <div class="pf-name" id="pf-name">—</div>
-                                <div class="pf-meta" id="pf-meta">Loading...</div>
-                            </div>
-                            <div class="pf-verified">
-                                <i class="fas fa-circle-check"></i> Verified
-                            </div>
-                            <button type="button" class="pf-change" onclick="clearPatient()">
-                                <i class="fas fa-rotate-left"></i> Change
-                            </button>
-                        </div>
-                        <!-- Hidden field still needed by app.js -->
-                        <input type="text" id="patient-name" style="display:none;" readonly>
-                    </div>
 
-                    <!-- Step 2: Symptoms -->
-                    <div class="diag-card" id="diag-step-2">
-                        <div class="diag-card-label">
-                            <span class="diag-step-badge">Step 2</span>
-                            Enter symptoms
-                        </div>
-                        <!-- Tag display area -->
-                        <div class="sym-tag-area" id="sym-tag-area">
-                            <span class="sym-placeholder" id="sym-placeholder">No symptoms added yet — type below and press Enter or comma</span>
-                        </div>
-                        <!-- Autocomplete input -->
-                        <div class="autocomplete-container" style="margin-top:10px;">
-                            <div class="sym-input-wrap">
-                                <i class="fas fa-plus-circle" style="color:#D97706;font-size:14px;"></i>
-                                <input type="text" id="sym-input" placeholder="Type a symptom and press Enter or , to add..." autocomplete="off">
+                        <!-- Brief results content -->
+                        <div id="diagnosis-result" class="results-content" hidden>
+                            <div class="result-head">
+                                <h4>Ranked conditions</h4>
+                                <span id="risk-badge" class="risk-badge">—</span>
                             </div>
-                            <div id="symptoms-suggestions" class="autocomplete-suggestions"></div>
-                        </div>
-                        <!-- Hidden textarea that app.js reads -->
-                        <textarea id="symptoms" style="display:none;" required></textarea>
-                        <div class="sym-hint">
-                            <i class="fas fa-circle-info" style="color:#D97706;"></i>
-                            <span id="sym-count-text">0 symptoms added</span>
-                            &nbsp;·&nbsp; 378+ symptoms in database &nbsp;·&nbsp; Click <strong>×</strong> on a tag to remove
-                        </div>
-                    </div>
 
-                    <!-- Step 3: Clinical Notes -->
-                    <div class="diag-card" id="diag-step-3">
-                        <div class="diag-card-label">
-                            <span class="diag-step-badge">Step 3</span>
-                            Clinical notes
-                            <span class="diag-optional">(optional)</span>
+                            <ol id="differential-diagnoses" class="result-list"></ol>
                         </div>
-                        <textarea id="clinical-notes" rows="4" placeholder="Vitals, observations, prior conditions, relevant history, medications currently taken..."></textarea>
-                    </div>
 
-                    <!-- Step 4: Submit -->
-                    <div class="diag-submit-row">
-                        <div class="diag-submit-status" id="diag-submit-status">
-                            <i class="fas fa-circle-info" style="color:#A8A29E;"></i>
-                            <span id="diag-status-text">Complete steps above to run diagnosis</span>
-                        </div>
-                        <button type="submit" class="btn btn-primary btn-lg" id="run-diagnosis-btn">
-                            <i class="fas fa-brain"></i> Run AI Diagnosis
-                        </button>
-                    </div>
-
-                </form>
-
-                <!-- ==================== DIAGNOSIS RESULT ==================== -->
-                <div id="diagnosis-result" class="result-section" style="display:none;">
-
-                    <!-- Result header -->
-                    <div class="result-header">
-                        <div>
-                            <h3><i class="fas fa-circle-check" style="color:#059669;margin-right:8px;"></i>Diagnosis Complete</h3>
-                            <div style="font-size:0.75rem;color:#A8A29E;margin-top:2px;">Primary diagnosis with differential alternatives</div>
-                        </div>
-                        <span id="risk-badge" class="risk-badge">LOW</span>
-                    </div>
-
-                    <!-- Primary diagnosis grid -->
-                    <div class="result-grid">
-                        <div class="result-item">
-                            <div class="result-item-icon" style="background:#FEF3C7;">
-                                <i class="fas fa-virus" style="color:#D97706;"></i>
-                            </div>
-                            <div>
-                                <div class="result-item-label">Primary Disease</div>
-                                <div class="result-item-value" id="result-disease">—</div>
-                            </div>
-                        </div>
-                        <div class="result-item">
-                            <div class="result-item-icon" style="background:#D1FAE5;">
-                                <i class="fas fa-chart-line" style="color:#059669;"></i>
-                            </div>
-                            <div>
-                                <div class="result-item-label">Confidence Score</div>
-                                <div class="result-item-value" id="result-confidence">—</div>
-                            </div>
-                        </div>
-                        <div class="result-item">
-                            <div class="result-item-icon" style="background:#FEE2E2;">
-                                <i class="fas fa-triangle-exclamation" style="color:#DC2626;"></i>
-                            </div>
-                            <div>
-                                <div class="result-item-label">Risk Level</div>
-                                <div class="result-item-value" id="result-risk">—</div>
-                            </div>
-                        </div>
-                        <div class="result-item">
-                            <div class="result-item-icon" style="background:#EDE9FE;">
-                                <i class="fas fa-stethoscope" style="color:#7C3AED;"></i>
-                            </div>
-                            <div>
-                                <div class="result-item-label">Treatment Plan</div>
-                                <div class="result-item-value" id="result-treatment">—</div>
-                            </div>
-                        </div>
-                        <div class="result-item">
-                            <div class="result-item-icon" style="background:#FEF3C7;">
-                                <i class="fas fa-pills" style="color:#D97706;"></i>
-                            </div>
-                            <div>
-                                <div class="result-item-label">Medication</div>
-                                <div class="result-item-value" id="result-medication">—</div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Differential diagnoses -->
-                    <div id="differential-diagnoses" class="differential-diagnoses" style="display:none;"></div>
-
-                    <!-- PDF Report footer -->
-                    <div class="result-actions">
-                        <div class="result-actions-left">
-                            <div class="result-actions-label">
-                                <i class="fas fa-file-medical" style="color:#D97706;"></i>
-                                Clinical report ready — includes primary diagnosis, differentials, treatment plan and patient summary
-                            </div>
-                        </div>
-                        <div class="result-actions-btns">
-                            <button type="button" class="btn btn-primary" id="pdf-report-btn" onclick="triggerPDFReport()">
-                                <i class="fas fa-download"></i> Download Clinical PDF Report
-                            </button>
-                        </div>
-                    </div>
-                    <div id="result-message" class="message" style="display:none;margin-top:10px;"></div>
-
+                        <p class="results-disclaimer">Decision support only. Confirm with clinical judgement.</p>
+                    </aside>
                 </div>
             </div>
 
@@ -417,10 +401,11 @@
                 <div class="header">
                     <div>
                         <h2>Patient History</h2>
-                        <div style="font-size:0.78rem;color:#A8A29E;margin-top:3px;">Full diagnosis log across all patients</div>
+                        <div class="page-subtitle">Full diagnosis log across all patients</div>
                     </div>
                 </div>
                 <div class="search-box">
+                    <label for="search-patient" class="sr-only">Search history</label>
                     <input type="text" id="search-patient" placeholder="Search by patient name or ID...">
                 </div>
                 <div id="history-list" class="table-responsive">
@@ -449,7 +434,7 @@
                 <div class="header">
                     <div>
                         <h2>Reports &amp; Analytics</h2>
-                        <div style="font-size:0.78rem;color:#A8A29E;margin-top:3px;">Generate clinical and administrative reports</div>
+                        <div class="page-subtitle">Generate clinical and administrative reports</div>
                     </div>
                 </div>
                 <div class="reports-grid">
@@ -494,11 +479,29 @@
                         </button>
                     </div>
                 </div>
+                <div id="reports-message" class="message reports-message" role="status" hidden></div>
             </div>
 
-            <!-- Admin Tab -->
             </div><!-- end content-wrapper -->
         </main>
+    </div>
+
+    <!-- PDF generating overlay -->
+    <div id="pdf-overlay" class="pdf-overlay" role="alertdialog" aria-modal="true" aria-label="Generating PDF report" hidden>
+        <div class="pdf-overlay-card">
+            <div class="pdf-doc-anim" aria-hidden="true">
+                <div class="pdf-doc">
+                    <span class="pdf-doc-cross"></span>
+                    <span class="pdf-doc-line"></span>
+                    <span class="pdf-doc-line short"></span>
+                    <span class="pdf-doc-line"></span>
+                    <span class="pdf-doc-line short"></span>
+                    <span class="pdf-doc-scan"></span>
+                </div>
+            </div>
+            <p class="pdf-overlay-title">Generating clinical report</p>
+            <p class="pdf-overlay-sub">Building your PDF with patient details and care plan…</p>
+        </div>
     </div>
 
     <script src="/js/app.js"></script>

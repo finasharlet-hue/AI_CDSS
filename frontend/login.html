@@ -3,299 +3,551 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CDSS - Clinical Login</title>
+    <title>CDSS - Sign in</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
     <style>
-        * {
+        html, body {
+            height: 100%;
+        }
+
+        body.auth-page {
             margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
-        }
-
-        .login-container {
-            width: 100%;
-            max-width: 420px;
-            background: white;
-            border-radius: 12px;
-            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            background: var(--surface);
+            color: var(--text);
+            font-family: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+            font-size: 14px;
+            line-height: 1.5;
             overflow: hidden;
         }
 
-        .login-header {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            padding: 40px 30px;
-            text-align: center;
+        .login-shell {
+            display: grid;
+            grid-template-columns: 42% 58%;
+            width: 100%;
+            height: 100vh;
         }
 
-        .logo {
-            font-size: 3rem;
-            margin-bottom: 10px;
+        /* Left: white form panel */
+        .login-main {
+            display: flex;
+            flex-direction: column;
+            background: var(--surface);
+            padding: 32px 40px 28px;
+            min-width: 0;
+            min-height: 0;
         }
 
-        .login-header h1 {
-            font-size: 1.8rem;
+        .auth-brand {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+
+        .auth-brand i {
+            color: var(--primary);
+            font-size: 18px;
+        }
+
+        .auth-brand .brand-name {
+            color: var(--text);
+            font-size: 16px;
             font-weight: 600;
-            margin-bottom: 5px;
+            letter-spacing: 0.2px;
         }
 
-        .login-header p {
-            font-size: 0.9rem;
-            opacity: 0.9;
+        .auth-brand .brand-sub {
+            color: var(--text-secondary);
+            font-size: 13px;
         }
 
-        .login-form {
-            padding: 40px 30px;
+        .auth-center {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 0;
         }
 
-        .form-group {
-            margin-bottom: 20px;
+        .auth-form-col {
+            width: 360px;
+            max-width: 100%;
         }
 
-        label {
+        .auth-form-col h1 {
+            font-size: 24px;
+            font-weight: 600;
+            color: var(--text);
+            line-height: 1.25;
+            margin-bottom: 22px;
+        }
+
+        .auth-field {
+            margin-bottom: 16px;
+        }
+
+        .auth-field label {
             display: block;
-            margin-bottom: 8px;
+            margin-bottom: 6px;
+            font-size: 13px;
             font-weight: 500;
-            color: #333;
-            font-size: 0.95rem;
+            color: var(--text);
         }
 
-        input[type="text"],
-        input[type="password"],
-        select {
+        .auth-field input {
             width: 100%;
-            padding: 12px 15px;
-            border: 1px solid #ddd;
-            border-radius: 8px;
-            font-size: 0.95rem;
-            transition: all 0.3s ease;
+            height: 42px;
+            padding: 0 12px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            background: var(--surface);
+            color: var(--text);
+            font-family: inherit;
+            font-size: 14px;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
         }
 
-        input[type="text"]:focus,
-        input[type="password"]:focus,
-        select:focus {
+        .auth-field input:focus {
             outline: none;
-            border-color: #667eea;
-            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(31, 95, 139, 0.2);
         }
 
-        .login-button {
-            width: 100%;
-            padding: 12px;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
+        .password-wrap {
+            position: relative;
+        }
+
+        .password-wrap input {
+            padding-right: 62px;
+        }
+
+        .password-toggle {
+            position: absolute;
+            top: 50%;
+            right: 6px;
+            transform: translateY(-50%);
+            background: transparent;
             border: none;
-            border-radius: 8px;
-            font-size: 1rem;
-            font-weight: 600;
+            border-radius: 4px;
+            padding: 4px 6px;
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--primary);
             cursor: pointer;
-            transition: all 0.3s ease;
-            margin-top: 10px;
         }
 
-        .login-button:hover:not(:disabled) {
-            transform: translateY(-2px);
-            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.3);
+        .password-toggle:hover {
+            color: var(--primary-hover);
+            text-decoration: underline;
         }
 
-        .login-button:disabled {
+        .auth-btn {
+            width: 100%;
+            height: 42px;
+            padding: 0 16px;
+            border-radius: 4px;
+            border: 1px solid transparent;
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+
+        .auth-btn-primary {
+            background: var(--primary);
+            color: #fff;
+            margin-top: 4px;
+        }
+
+        .auth-btn-primary:hover:not(:disabled) {
+            background: var(--primary-hover);
+        }
+
+        .auth-btn-secondary {
+            background: var(--surface);
+            color: var(--text);
+            border-color: var(--border);
+        }
+
+        .auth-btn-secondary:hover:not(:disabled) {
+            background: var(--bg);
+        }
+
+        .auth-btn:disabled {
             opacity: 0.6;
             cursor: not-allowed;
         }
 
-        .error-message {
-            display: none;
-            background-color: #fee;
-            color: #c33;
-            padding: 12px 15px;
-            border-radius: 8px;
-            border-left: 4px solid #c33;
-            margin-bottom: 20px;
-            font-size: 0.9rem;
+        .auth-btn:focus-visible,
+        .password-toggle:focus-visible,
+        a:focus-visible {
+            outline: 2px solid var(--primary);
+            outline-offset: 2px;
         }
 
-        .success-message {
-            display: none;
-            background-color: #efe;
-            color: #3c3;
-            padding: 12px 15px;
-            border-radius: 8px;
-            border-left: 4px solid #3c3;
-            margin-bottom: 20px;
-            font-size: 0.9rem;
+        .auth-divider {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin: 16px 0;
+            font-size: 13px;
+            color: var(--text-secondary);
         }
 
-        .loading {
-            display: none;
+        .auth-divider::before,
+        .auth-divider::after {
+            content: "";
+            flex: 1;
+            height: 1px;
+            background: var(--border);
+        }
+
+        .demo-login {
+            margin-top: 8px;
             text-align: center;
-            color: #667eea;
-            font-size: 0.9rem;
+            font-size: 13px;
+            color: var(--text-secondary);
         }
 
-        .spinner {
-            display: inline-block;
-            width: 20px;
-            height: 20px;
-            border: 3px solid #f0f0f0;
-            border-top: 3px solid #667eea;
-            border-radius: 50%;
-            animation: spin 0.8s linear infinite;
-            margin-right: 8px;
+        .auth-message {
+            padding: 10px 12px;
+            border-radius: 4px;
+            margin-bottom: 16px;
+            font-size: 13px;
+            border: 1px solid transparent;
         }
 
-        @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
+        .auth-message.error {
+            background: var(--danger-bg);
+            color: var(--danger);
+            border-color: #F3C2BD;
         }
 
-        .role-info {
-            background: #f5f5f5;
-            padding: 15px;
-            border-radius: 8px;
-            margin-bottom: 20px;
-            font-size: 0.85rem;
-            color: #666;
+        .auth-message.success {
+            background: var(--success-bg);
+            color: var(--success);
+            border-color: #B7E1C4;
         }
 
-        .role-info strong {
+        .login-footer {
+            flex-shrink: 0;
+            padding-top: 20px;
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        /* Right: full-bleed photo */
+        .login-aside {
+            position: relative;
+            overflow: hidden;
+            background: #163B55;
+            min-height: 0;
+        }
+
+        .login-photo {
+            width: 100%;
+            height: 100%;
             display: block;
-            margin-bottom: 5px;
-            color: #333;
+            object-fit: cover;
+            object-position: 65% 50%;
+            filter: saturate(0.8);
+            animation: photo-in 1.2s ease-out 1 both;
         }
 
-        .footer {
-            text-align: center;
-            padding: 20px;
-            background: #f9f9f9;
-            border-top: 1px solid #eee;
-            font-size: 0.85rem;
-            color: #999;
+        @keyframes photo-in {
+            from { opacity: 0; transform: scale(1.04); }
+            to { opacity: 1; transform: scale(1); }
         }
 
-        .demo-credentials {
-            background: #f0f8ff;
-            padding: 12px;
-            border-radius: 6px;
-            margin-top: 15px;
-            font-size: 0.8rem;
-            border-left: 3px solid #667eea;
+        .login-photo-tint {
+            position: absolute;
+            inset: 0;
+            background: #1F5F8B;
+            opacity: 0.15;
+            pointer-events: none;
         }
 
-        .demo-item {
-            margin: 5px 0;
-            color: #333;
+        .login-photo-gradient {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            height: 30%;
+            background: linear-gradient(
+                to top,
+                rgba(8, 28, 45, 0.92) 0%,
+                rgba(8, 28, 45, 0.68) 42%,
+                rgba(8, 28, 45, 0) 100%
+            );
+            pointer-events: none;
         }
 
-        .demo-label {
+        .login-photo-caption {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            padding: 0 40px 40px;
+            pointer-events: none;
+        }
+
+        .login-photo-caption p {
+            margin: 0;
+            color: #FFFFFF;
+            font-size: 22px;
             font-weight: 600;
-            color: #667eea;
+            line-height: 1.3;
+            text-shadow: 0 1px 2px rgba(8, 28, 45, 0.45);
+        }
+
+        @media (max-width: 1023px) {
+            body.auth-page {
+                height: auto;
+                min-height: 100vh;
+                overflow: auto;
+                background: var(--surface);
+            }
+
+            .login-shell {
+                display: flex;
+                flex-direction: column;
+                height: auto;
+                min-height: 100vh;
+            }
+
+            .login-aside {
+                order: -1;
+                height: 180px;
+                min-height: 180px;
+                flex-shrink: 0;
+            }
+
+            .login-photo {
+                object-position: 65% 38%;
+            }
+
+            .login-photo-gradient,
+            .login-photo-caption {
+                display: none;
+            }
+
+            .login-main {
+                padding: 24px 20px 28px;
+            }
+
+            .auth-brand {
+                display: grid;
+                grid-template-columns: 40px auto;
+                grid-template-rows: auto auto;
+                gap: 0 12px;
+                align-items: center;
+            }
+
+            .auth-brand i {
+                grid-column: 1;
+                grid-row: 1 / 3;
+                font-size: 40px;
+                line-height: 1;
+            }
+
+            .auth-brand .brand-name {
+                grid-column: 2;
+                grid-row: 1;
+                font-size: 26px;
+                font-weight: 700;
+                line-height: 28px;
+            }
+
+            .auth-brand .brand-sub {
+                grid-column: 2;
+                grid-row: 2;
+                font-size: 13px;
+                line-height: 18px;
+                white-space: nowrap;
+            }
+
+            .auth-center {
+                align-items: flex-start;
+                padding-top: 24px;
+            }
+
+            .auth-form-col {
+                width: 100%;
+                max-width: 420px;
+            }
+
+            .auth-form-col h1 {
+                font-size: 20px;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .login-photo {
+                animation: none;
+                opacity: 1;
+                transform: none;
+            }
+
+            * {
+                transition-duration: 0.01ms !important;
+            }
         }
     </style>
 </head>
-<body>
-    <div class="login-container">
-        <div class="login-header">
-            <div class="logo">
-                <i class="fas fa-heartbeat"></i>
-            </div>
-            <h1>CDSS</h1>
-            <p>Clinical Decision Support System</p>
-        </div>
-
-        <form class="login-form" id="loginForm">
-            <div class="error-message" id="errorMessage"></div>
-            <div class="success-message" id="successMessage"></div>
-
-            <div class="role-info">
-                <strong>Select Your Role:</strong>
-                <p><i class="fas fa-stethoscope"></i> Clinical Staff: Register & diagnose patients</p>
-                <p><i class="fas fa-user-tie"></i> Admin: Manage staff & system configuration</p>
+<body class="auth-page">
+    <div class="login-shell">
+        <main class="login-main">
+            <div class="auth-brand">
+                <i class="fas fa-heart-pulse"></i>
+                <span class="brand-name">CDSS</span>
+                <span class="brand-sub">Clinical Decision Support</span>
             </div>
 
-            <div class="form-group">
-                <label for="username">
-                    <i class="fas fa-user"></i> Username
-                </label>
-                <input 
-                    type="text" 
-                    id="username" 
-                    name="username" 
-                    placeholder="Enter your username"
-                    required 
-                    autocomplete="username"
-                >
+            <div class="auth-center">
+                <div class="auth-form-col">
+                    <h1>Sign in</h1>
+
+                    <form id="loginForm">
+                        <div class="auth-message error" id="errorMessage" role="alert" hidden></div>
+                        <div class="auth-message success" id="successMessage" role="status" hidden></div>
+
+                        <div class="auth-field">
+                            <label for="username">Username</label>
+                            <input
+                                type="text"
+                                id="username"
+                                name="username"
+                                required
+                                autocomplete="username"
+                            >
+                        </div>
+
+                        <div class="auth-field">
+                            <label for="password">Password</label>
+                            <div class="password-wrap">
+                                <input
+                                    type="password"
+                                    id="password"
+                                    name="password"
+                                    required
+                                    autocomplete="current-password"
+                                >
+                                <button
+                                    type="button"
+                                    class="password-toggle"
+                                    id="togglePassword"
+                                    aria-label="Show password"
+                                    aria-pressed="false"
+                                >Show</button>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="auth-btn auth-btn-primary" id="loginBtn">Sign in</button>
+
+                        {% if demo_mode %}
+                        <div class="auth-divider" aria-hidden="true"><span>or</span></div>
+                        <button type="button" class="auth-btn auth-btn-secondary" id="demoBtn">Use demo account</button>
+                        <p class="demo-login">Demo login: {{ demo_username }} / {{ demo_password }}</p>
+                        {% endif %}
+                    </form>
+                </div>
             </div>
 
-            <div class="form-group">
-                <label for="password">
-                    <i class="fas fa-lock"></i> Password
-                </label>
-                <input 
-                    type="password" 
-                    id="password" 
-                    name="password" 
-                    placeholder="Enter your password"
-                    required 
-                    autocomplete="current-password"
-                >
+            <div class="login-footer">
+                <p>Need access? Contact your system administrator.</p>
             </div>
+        </main>
 
-            <button type="submit" class="login-button" id="loginBtn">
-                <i class="fas fa-sign-in-alt"></i> Sign In
-            </button>
-
-            <div class="loading" id="loadingIndicator">
-                <div class="spinner"></div>
-                <span>Authenticating...</span>
+        <aside class="login-aside" aria-label="Clinical workspace">
+            <img
+                class="login-photo"
+                src="/Assets/login-hero.webp"
+                alt=""
+                width="880"
+                height="1184"
+            >
+            <div class="login-photo-tint" aria-hidden="true"></div>
+            <div class="login-photo-gradient" aria-hidden="true"></div>
+            <div class="login-photo-caption">
+                <p>Clinical support, from symptoms to report.</p>
             </div>
-        </form>
-
-        <div class="footer">
-            <p>&copy; 2026 AI Clinical Decision Support System</p>
-            <p>For access, contact your system administrator</p>
-        </div>
+        </aside>
     </div>
 
     <script>
-        // Auto-detect API base URL
-        const API_BASE = window.location.origin + '/api';
-        console.log('Using API_BASE:', API_BASE);
+        // Use the same origin when served by Flask (port 5000), else local Flask API
+        const API_BASE = (window.location.port === '5000')
+            ? window.location.origin + '/api'
+            : 'http://localhost:5000/api';
 
-        document.getElementById('loginForm').addEventListener('submit', async (e) => {
-            e.preventDefault();
+        const form = document.getElementById('loginForm');
+        const usernameInput = document.getElementById('username');
+        const passwordInput = document.getElementById('password');
+        const loginBtn = document.getElementById('loginBtn');
+        const demoBtn = document.getElementById('demoBtn');
+        const togglePasswordBtn = document.getElementById('togglePassword');
+        const errorMsg = document.getElementById('errorMessage');
+        const successMsg = document.getElementById('successMessage');
 
-            const username = document.getElementById('username').value.trim();
-            const password = document.getElementById('password').value;
-            const errorMsg = document.getElementById('errorMessage');
-            const successMsg = document.getElementById('successMessage');
-            const loadingDiv = document.getElementById('loadingIndicator');
-            const loginBtn = document.getElementById('loginBtn');
-
-            // Clear messages
-            errorMsg.style.display = 'none';
-            errorMsg.textContent = '';
-            successMsg.style.display = 'none';
+        function showError(message) {
+            successMsg.hidden = true;
             successMsg.textContent = '';
+            errorMsg.textContent = message;
+            errorMsg.hidden = false;
+        }
+
+        function clearMessages() {
+            errorMsg.hidden = true;
+            errorMsg.textContent = '';
+            successMsg.hidden = true;
+            successMsg.textContent = '';
+        }
+
+        togglePasswordBtn.addEventListener('click', () => {
+            const isHidden = passwordInput.type === 'password';
+            passwordInput.type = isHidden ? 'text' : 'password';
+            togglePasswordBtn.textContent = isHidden ? 'Hide' : 'Show';
+            togglePasswordBtn.setAttribute('aria-label', isHidden ? 'Hide password' : 'Show password');
+            togglePasswordBtn.setAttribute('aria-pressed', isHidden ? 'true' : 'false');
+        });
+
+        if (demoBtn) {
+            demoBtn.addEventListener('click', () => login({ demo: true }));
+        }
+
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const username = usernameInput.value.trim();
+            const password = passwordInput.value;
 
             if (!username || !password) {
-                errorMsg.textContent = 'Please enter username and password';
-                errorMsg.style.display = 'block';
+                showError('Please enter your username and password.');
                 return;
             }
+            login({ username, password });
+        });
 
-            // Show loading
-            loadingDiv.style.display = 'block';
+        async function login(payload) {
+            clearMessages();
+
+            const isDemo = !!payload.demo;
             loginBtn.disabled = true;
+            if (demoBtn) demoBtn.disabled = true;
+            if (isDemo && demoBtn) {
+                demoBtn.textContent = 'Opening demo...';
+            } else {
+                loginBtn.textContent = 'Signing in...';
+            }
 
             try {
                 const response = await fetch(`${API_BASE}/auth/login`, {
@@ -303,65 +555,64 @@
                     headers: {
                         'Content-Type': 'application/json'
                     },
-                    body: JSON.stringify({ username, password })
+                    body: JSON.stringify(payload)
                 });
 
-                // DEBUG: Log the response for troubleshooting
-                console.log('Response status:', response.status);
-                console.log('Response headers:', response.headers);
-                
                 const responseText = await response.text();
-                console.log('Response body:', responseText);
-                
-                // Try to parse as JSON
+
                 let data;
                 try {
                     data = JSON.parse(responseText);
                 } catch (e) {
-                    console.error('Failed to parse response as JSON');
-                    throw new Error(`Server returned invalid response (${response.status}): ${responseText.substring(0, 200)}`);
+                    throw new Error(`Server returned an invalid response (${response.status}). Is the Flask server running?`);
                 }
 
                 if (!response.ok) {
+                    if (response.status === 401) {
+                        throw new Error('Incorrect username or password.');
+                    }
                     throw new Error(data.error || `Server error: ${response.status}`);
                 }
 
-                // Store token
                 localStorage.setItem('token', data.token);
                 localStorage.setItem('user', JSON.stringify(data.user));
 
-                // Show success
-                successMsg.textContent = `Welcome, ${data.user.full_name || data.user.username}!`;
-                successMsg.style.display = 'block';
+                successMsg.textContent = `Welcome, ${data.user.full_name || data.user.username}.`;
+                successMsg.hidden = false;
 
-                // Redirect based on role
                 setTimeout(() => {
                     if (data.user.role === 'admin') {
                         window.location.href = '/admin/';
                     } else {
                         window.location.href = '/app/';
                     }
-                }, 1000);
-
+                }, 600);
             } catch (error) {
-                errorMsg.textContent = error.message;
-                errorMsg.style.display = 'block';
-                console.error('Login error:', error);
+                showError(error.message);
             } finally {
-                loadingDiv.style.display = 'none';
+                loginBtn.textContent = 'Sign in';
                 loginBtn.disabled = false;
+                if (demoBtn) {
+                    demoBtn.textContent = 'Use demo account';
+                    demoBtn.disabled = false;
+                }
             }
-        });
+        }
 
         // Check if already logged in
         window.addEventListener('load', () => {
             const token = localStorage.getItem('token');
             if (token) {
-                const user = JSON.parse(localStorage.getItem('user'));
-                if (user.role === 'admin') {
-                    window.location.href = '/admin/';
-                } else {
-                    window.location.href = '/app/';
+                try {
+                    const user = JSON.parse(localStorage.getItem('user'));
+                    if (user && user.role === 'admin') {
+                        window.location.href = '/admin/';
+                    } else if (user) {
+                        window.location.href = '/app/';
+                    }
+                } catch (e) {
+                    localStorage.removeItem('token');
+                    localStorage.removeItem('user');
                 }
             }
         });

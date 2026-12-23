@@ -169,6 +169,27 @@ def get_diagnosis(diag_id):
         current_app.logger.error(f'Error retrieving diagnosis: {e}')
         return jsonify({'error': str(e)}), 500
 
+def _group_analyses(rows):
+    """Group diagnosis rows that were saved together by one analysis."""
+    groups = []
+    ordered = sorted(rows, key=lambda r: r.diagnosis_date or datetime.min)
+    for row in ordered:
+        if groups:
+            group = groups[-1]
+            last = group[-1]
+            same_patient = row.registration_id == last.registration_id
+            same_symptoms = (row.symptoms or '') == (last.symptoms or '')
+            close_in_time = (
+                row.diagnosis_date and last.diagnosis_date
+                and abs((row.diagnosis_date - last.diagnosis_date).total_seconds()) <= 10
+            )
+            if same_patient and same_symptoms and close_in_time:
+                group.append(row)
+                continue
+        groups.append([row])
+    return groups
+
+
 @diagnosis_bp.route('', methods=['GET'])
 def list_diagnoses():
     """Get all diagnoses with pagination"""
@@ -177,12 +198,21 @@ def list_diagnoses():
         per_page = request.args.get('per_page', 20, type=int)
         
         paginated = Diagnosis.query.order_by(Diagnosis.diagnosis_date.desc()).paginate(page=page, per_page=per_page)
+
+        # Summary counts across the full history (not only this page)
+        all_rows = Diagnosis.query.all()
+        analysis_total = len(_group_analyses(all_rows))
+        critical_total = sum(
+            1 for row in all_rows if (row.risk_level or '').upper() == 'CRITICAL'
+        )
         
         return jsonify({
             'total': paginated.total,
             'pages': paginated.pages,
             'current_page': page,
-            'diagnoses': [d.to_dict() for d in paginated.items]
+            'diagnoses': [d.to_dict() for d in paginated.items],
+            'analysis_total': analysis_total,
+            'critical_total': critical_total
         }), 200
     
     except Exception as e:
@@ -250,6 +280,8 @@ def generate_report_pdf():
             "clinician": "AI Clinical Support",
             "department": "Diagnostic AI",
             "facility": data.get('facility', 'CDSS Platform'),
+            "symptoms": data.get('symptoms', 'See clinical assessment'),
+            "clinical_notes": data.get('clinical_notes', ''),
         }
         
         symptoms = data.get('symptoms', 'See clinical assessment')

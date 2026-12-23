@@ -55,17 +55,35 @@ def get_token_from_request():
 def login():
     """User login endpoint"""
     try:
-        data = request.get_json()
-        
-        if not data.get('username') or not data.get('password'):
+        data = request.get_json() or {}
+
+        demo_mode = current_app.config.get('DEMO_MODE', True)
+        demo_username = current_app.config.get('DEMO_USERNAME', 'doctor')
+        demo_password = current_app.config.get('DEMO_PASSWORD', 'doctor123')
+
+        if data.get('demo'):
+            # The demo button sends a flag, not a password.
+            if not demo_mode:
+                return jsonify({'error': 'The demo account is turned off.'}), 403
+            username = demo_username
+            password = demo_password
+        else:
+            username = data.get('username')
+            password = data.get('password')
+
+        if not username or not password:
             return jsonify({'error': 'Username and password required'}), 400
-        
+
+        # Block the demo account when demo mode is off
+        if not demo_mode and username == demo_username:
+            return jsonify({'error': 'The demo account is turned off.'}), 403
+
         # Find user
-        user = User.query.filter_by(username=data['username']).first()
-        
-        if not user or not user.check_password(data['password']):
-            return jsonify({'error': 'Invalid username or password'}), 401
-        
+        user = User.query.filter_by(username=username).first()
+
+        if not user or not user.check_password(password):
+            return jsonify({'error': 'Incorrect username or password.'}), 401
+
         if not user.is_active:
             return jsonify({'error': 'User account is inactive'}), 403
         

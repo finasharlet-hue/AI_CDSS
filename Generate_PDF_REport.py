@@ -7,6 +7,7 @@ All public function signatures are unchanged from the original.
 
 import os
 import io
+import re
 import math
 from datetime import datetime
 from reportlab.lib.pagesizes import A4
@@ -24,14 +25,24 @@ from reportlab.graphics.barcode import code128
 PAGE_W, PAGE_H = A4
 MARGIN = 18 * mm
 
+
+def _esc(value) -> str:
+    """Escape text so ReportLab Paragraph markup does not break on special chars."""
+    if value is None:
+        return ""
+    return (str(value)
+            .replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;"))
+
 # ── Brand palette — Obsidian + Amber ─────────────────────────────
 OBSIDIAN      = colors.HexColor("#1C1917")
 OBSIDIAN_MID  = colors.HexColor("#292524")
 AMBER         = colors.HexColor("#D97706")
 AMBER_DARK    = colors.HexColor("#B45309")
-AMBER_LIGHT   = colors.HexColor("#FEF3C7")
+AMBER_LIGHT   = colors.HexColor("#FDF0DF")
 AMBER_MID     = colors.HexColor("#F59E0B")
-STONE_50      = colors.HexColor("#FAFAF9")
+STONE_50      = colors.HexColor("#FAF7F2")
 STONE_100     = colors.HexColor("#F5F5F4")
 STONE_200     = colors.HexColor("#E7E5E4")
 STONE_400     = colors.HexColor("#A8A29E")
@@ -259,10 +270,6 @@ class DigitalStampFlowable(Flowable):
             c.restoreState()
             angle += 10
 
-        # Generation time at bottom of disc
-        c.setFont("Helvetica", 4.5)
-        c.setFillColor(STONE_400)
-        c.drawCentredString(cx, cy - r * 0.42 - 4, self.generated)
 
 
 # ── Page canvas decoration ────────────────────────────────────────
@@ -343,7 +350,7 @@ def patient_header(patient_info: dict, s: dict,
 
     right_cell = Table(
         [[bc], [ref_label]],
-        colWidths=[content_width * 0.33],
+        colWidths=[content_width * 0.33 - 6 * mm],
     )
     right_cell.setStyle(TableStyle([
         ("ALIGN",         (0, 0), (-1, -1), "RIGHT"),
@@ -393,16 +400,18 @@ def patient_header(patient_info: dict, s: dict,
             Paragraph("GENERATED", lbl_s),
             Paragraph(gen_date, val_s),
         ]],
-        colWidths=[22 * mm, 38 * mm,
-                   content_width - 22 * mm - 38 * mm - 22 * mm - 52 * mm,
-                   22 * mm, 52 * mm],
+        colWidths=[22 * mm, 36 * mm,
+                   content_width - 22 * mm - 36 * mm - 26 * mm - 46 * mm,
+                   26 * mm, 46 * mm],
     )
     visit_strip.setStyle(TableStyle([
         ("BACKGROUND",    (0, 0), (-1, -1), STONE_50),
         ("TOPPADDING",    (0, 0), (-1, -1), 6),
         ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
-        ("LEFTPADDING",   (0, 0), (-1, -1), 14),
-        ("RIGHTPADDING",  (0, 0), (-1, -1), 8),
+        ("LEFTPADDING",   (0, 0), (0, 0), 14),
+        ("LEFTPADDING",   (1, 0), (-1, -1), 6),
+        ("RIGHTPADDING",  (0, 0), (0, 0), 4),
+        ("RIGHTPADDING",  (1, 0), (-1, -1), 4),
         ("VALIGN",        (0, 0), (-1, -1), "MIDDLE"),
         ("LINEBELOW",     (0, 0), (-1, -1), 0.5, STONE_200),
     ]))
@@ -413,7 +422,7 @@ def patient_header(patient_info: dict, s: dict,
     def field_pair(label, value):
         return [
             Paragraph(label.upper(), s["field_label"]),
-            Paragraph(str(value) if value else "\u2014", s["field_value"]),
+            Paragraph(_esc(value) if value else "\u2014", s["field_value"]),
         ]
 
     half = (content_width - 8 * mm) / 2
@@ -469,22 +478,22 @@ def patient_header(patient_info: dict, s: dict,
 
     ext_data = [
         [Paragraph("CONTACT INFO",     s["field_label"]),
-         Paragraph(f"{patient_info.get('phone','N/A')}  |  "
-                   f"{patient_info.get('email','N/A')}", s["field_value"])],
+         Paragraph(_esc(f"{patient_info.get('phone','N/A')}  |  "
+                        f"{patient_info.get('email','N/A')}"), s["field_value"])],
         [Paragraph("ADDRESS",          s["field_label"]),
-         Paragraph(patient_info.get("address", "N/A"), s["field_value"])],
+         Paragraph(_esc(patient_info.get("address", "N/A")), s["field_value"])],
         [Paragraph("EMERGENCY CONTACT", s["field_label"]),
-         Paragraph(patient_info.get("emergency_contact", "N/A"), s["field_value"])],
+         Paragraph(_esc(patient_info.get("emergency_contact", "N/A")), s["field_value"])],
         [Paragraph("INSURANCE",        s["field_label"]),
-         Paragraph(patient_info.get("insurance", "N/A"), s["field_value"])],
+         Paragraph(_esc(patient_info.get("insurance", "N/A")), s["field_value"])],
         [Paragraph("BLOOD TYPE",       s["field_label"]),
-         Paragraph(patient_info.get("blood_type", "N/A"), s["field_value"])],
+         Paragraph(_esc(patient_info.get("blood_type", "N/A")), s["field_value"])],
         [Paragraph("ALLERGIES",        s["field_label"]),
-         Paragraph(patient_info.get("allergies", "None recorded"), s["field_value"])],
+         Paragraph(_esc(patient_info.get("allergies", "None recorded")), s["field_value"])],
         [Paragraph("GENETIC CONDITIONS", s["field_label"]),
-         Paragraph(patient_info.get("genetic_condition", "None recorded"), s["field_value"])],
+         Paragraph(_esc(patient_info.get("genetic_condition", "None recorded")), s["field_value"])],
         [Paragraph("PAST DIAGNOSES",   s["field_label"]),
-         Paragraph(patient_info.get("past_diagnosis", "None recorded"), s["field_value"])],
+         Paragraph(_esc(patient_info.get("past_diagnosis", "None recorded")), s["field_value"])],
     ]
     ext_table = Table(ext_data,
                       colWidths=[36 * mm, content_width - 36 * mm])
@@ -499,6 +508,41 @@ def patient_header(patient_info: dict, s: dict,
     ]))
     story.append(ext_table)
     story.append(Spacer(1, 4 * mm))
+
+    # ── Presenting symptoms & clinical notes ─────────────────────
+    symptoms = str(patient_info.get("symptoms") or "").strip()
+    notes = str(patient_info.get("clinical_notes") or "").strip()
+    if symptoms or notes:
+        story.append(Paragraph(
+            "PRESENTING COMPLAINT & CLINICAL NOTES", s["reg_head"]))
+        clinical_rows = []
+        if symptoms:
+            clinical_rows.append([
+                Paragraph("PRESENTING SYMPTOMS", s["field_label"]),
+                Paragraph(_esc(symptoms), s["field_value"]),
+            ])
+        if notes:
+            clinical_rows.append([
+                Paragraph("CLINICAL NOTES", s["field_label"]),
+                Paragraph(_esc(notes), s["field_value"]),
+            ])
+        clinical_table = Table(
+            clinical_rows,
+            colWidths=[36 * mm, content_width - 36 * mm])
+        clinical_table.setStyle(TableStyle([
+            ("VALIGN",        (0, 0), (-1, -1), "TOP"),
+            ("LINEBELOW",     (0, 0), (-1, -2), 0.3, STONE_200),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+            ("TOPPADDING",    (0, 0), (-1, -1), 5),
+            ("BACKGROUND",    (0, 0), (0, -1),  STONE_50),
+            ("LEFTPADDING",   (0, 0), (0, -1),  6),
+            ("RIGHTPADDING",  (0, 0), (0, -1),  6),
+            ("LEFTPADDING",   (1, 0), (1, -1),  8),
+            ("RIGHTPADDING",  (1, 0), (1, -1),  8),
+        ]))
+        story.append(clinical_table)
+        story.append(Spacer(1, 4 * mm))
+
     story.append(HRFlowable(
         width=content_width, thickness=0.5,
         color=STONE_200, spaceAfter=4 * mm))
@@ -519,7 +563,7 @@ def patient_header(patient_info: dict, s: dict,
             ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
         ]))
         name_cell = Paragraph(
-            f"{name.upper()}  \u2014  see page {i + 1}", s["toc_item"])
+            f"{_esc(name.upper())}  \u2014  see page {i + 1}", s["toc_item"])
         toc_rows.append([num_cell, name_cell])
 
     toc = Table(toc_rows,
@@ -555,7 +599,7 @@ def patient_header(patient_info: dict, s: dict,
     return story
 
 
-# ── RAG output parser (improved for flexible formatting) ────────────────
+# ── RAG output parser (handles structured and markdown output) ──────────
 def parse_rag_output(raw: str) -> dict:
     result = {
         "title":                "",
@@ -571,72 +615,63 @@ def parse_rag_output(raw: str) -> dict:
         "complications":        "",
         "prognosis":            "",
     }
-    lines = raw.strip().splitlines()
-    current_key = None
-    buffer = []
 
-    # Flexible prefix matching (case-insensitive, handles markdown)
-    prefixes = {
-        "title":                 ["disease:"],
-        "introduction":          ["introduction", "pathophysiology"],
-        "diagnosis":             ["clinical diagnosis", "diagnosis:"],
-        "treatment":             ["treatment", "comprehensive treatment", "management"],
-        "drugs":                 ["pharmacotherapy", "drugs:", "medications:", "pharmaceutical"],
-        "differential":          ["differential"],
-        "epidemiology":          ["epidemiology:"],
-        "etiology":              ["etiology:", "causes:"],
-        "clinical_presentation": ["clinical presentation", "presentation:"],
-        "risk_factors":          ["risk factors:"],
-        "complications":         ["complications:"],
-        "prognosis":             ["prognosis:"],
-    }
+    header_map = [
+        (r"disease", "title"),
+        (r"introduction(\s*&\s*pathophysiology)?|pathophysiology", "introduction"),
+        (r"clinical diagnosis|diagnosis", "diagnosis"),
+        (r"comprehensive treatment strategy|treatment( strategy| and management)?|management", "treatment"),
+        (r"pharmacotherapy(\s*&\s*drugs)?|drugs|medications|pharmaceutical", "drugs"),
+        (r"differential consideration|differential diagnosis|differential", "differential"),
+        (r"epidemiology", "epidemiology"),
+        (r"etiology(\s*&\s*causes)?|causes", "etiology"),
+        (r"clinical presentation|symptoms(\s*&\s*clinical presentation)?|presentation", "clinical_presentation"),
+        (r"risk factors", "risk_factors"),
+        (r"complications", "complications"),
+        (r"prognosis", "prognosis"),
+    ]
 
     def flush(key, buf):
         if key == "drugs":
-            # Clean up drug list
             cleaned = []
-            for l in buf:
-                clean = l.strip().lstrip("-*•").strip()
+            for line in buf:
+                clean = line.strip().lstrip("-*\u2022").strip()
                 if clean and len(clean) > 2:
                     cleaned.append(clean)
             result["drugs"] = cleaned
         elif key and key in result:
             text = "\n".join(buf).strip()
-            # Remove markdown symbols
-            text = text.replace("*", "").replace("#", "")
-            result[key] = text
+            result[key] = re.sub(r"[*#]", "", text).strip()
 
-    for line in lines:
-        stripped = line.strip().lower()
-        matched = False
-        
-        # Skip empty lines
+    current_key = None
+    buffer = []
+
+    for raw_line in raw.splitlines():
+        stripped = raw_line.strip()
         if not stripped:
             continue
-        
-        # Check for section headers (case-insensitive, handle markdown)
-        clean_stripped = stripped.replace("#", "").replace("*", "").strip()
-        
-        for key, plist in prefixes.items():
-            for p in plist:
-                if p in clean_stripped and (":" in clean_stripped or "&" in clean_stripped or clean_stripped.endswith(p)):
-                    flush(current_key, buffer)
-                    current_key = key
-                    # Extract remainder after the prefix
-                    idx = clean_stripped.find(p)
-                    if idx != -1:
-                        remainder = clean_stripped[idx + len(p):].lstrip(":-*•&").strip()
-                        buffer = [remainder] if remainder else []
-                    else:
-                        buffer = []
-                    matched = True
+
+        # Remove markdown decoration but keep the original letter case
+        clean = stripped.lstrip("#").strip().replace("**", "")
+        matched_key = None
+        remainder = ""
+
+        # Header lines look like "Label: content" (label up to 60 chars)
+        m = re.match(r"^([A-Za-z][A-Za-z &/,\-]{2,60}?)\s*:\s*(.*)$", clean)
+        if m:
+            label = re.sub(r"\s+", " ", m.group(1).strip().lower())
+            for pattern, key in header_map:
+                if re.fullmatch(pattern, label):
+                    matched_key = key
+                    remainder = m.group(2).strip()
                     break
-            if matched:
-                break
-        
-        if not matched and current_key and clean_stripped:
-            # Add to current section buffer (preserve original line with formatting)
-            buffer.append(line)
+
+        if matched_key:
+            flush(current_key, buffer)
+            current_key = matched_key
+            buffer = [remainder] if remainder else []
+        elif current_key:
+            buffer.append(clean)
 
     flush(current_key, buffer)
     return result
@@ -655,9 +690,9 @@ def body_paragraphs(text: str, s: dict) -> list:
             continue
         if stripped.startswith("-"):
             elements.append(
-                Paragraph(f"\u2022  {stripped.lstrip('-').strip()}", s["bullet"]))
+                Paragraph(f"\u2022  {_esc(stripped.lstrip('-').strip())}", s["bullet"]))
         else:
-            elements.append(Paragraph(stripped, s["body"]))
+            elements.append(Paragraph(_esc(stripped), s["body"]))
     return elements
 
 
@@ -694,8 +729,8 @@ def drug_table_items(drugs: list, s: dict, content_width: float) -> list:
         left  = drugs[i]
         right = drugs[i + 1] if i + 1 < len(drugs) else ""
         paired.append([
-            Paragraph(f"\u2022  {left}", s["drug_name"]),
-            Paragraph(f"\u2022  {right}" if right else "", s["drug_name"]),
+            Paragraph(f"\u2022  {_esc(left)}", s["drug_name"]),
+            Paragraph(f"\u2022  {_esc(right)}" if right else "", s["drug_name"]),
         ])
 
     cmds = [
@@ -721,7 +756,7 @@ def disease_header_block(num: int, total: int, title: str,
     inner = Table(
         [
             [Paragraph(f"CONDITION {num} OF {total}", s["disease_num"])],
-            [Paragraph(title.upper(), s["disease_title"])],
+            [Paragraph(_esc(title.upper()), s["disease_title"])],
         ],
         colWidths=[content_width - 28],
     )

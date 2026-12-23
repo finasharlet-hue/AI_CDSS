@@ -1,9 +1,11 @@
 import os
-from google import genai
+import re
+import json
+import logging
+import requests
 from sentence_transformers import SentenceTransformer
 from qdrant_client import QdrantClient
 from dotenv import load_dotenv
-import logging
 
 logger = logging.getLogger(__name__)
 load_dotenv('.env')
@@ -13,7 +15,8 @@ DB_PATH = "textbooks/medical_qdrant.db"
 MODEL_NAME = "all-MiniLM-L6-v2"
 TOP_K = 15
 
-GEMINI_MODEL = "gemini-flash-latest"
+OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+OPENROUTER_MODEL = os.getenv("OPENROUTER_MODEL", "openrouter/free")
 
 SYSTEM_PROMPT = """You are a highly experienced senior clinical medical consultant. Your goal is to provide a comprehensive, detailed, and evidence-based clinical summary for a physician.
 
@@ -31,11 +34,18 @@ Maintain a professional, academic tone. If the context is limited, provide the m
 # Global instances for model and client to be reused
 _embedder = None
 _qdrant = None
-_gemini_client = None
+_disease_catalogue = None
+_CATALOGUE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "statpearls_diseases.json")
+
+
+def get_openrouter_key():
+    """Return the OpenRouter API key from the environment."""
+    return os.getenv("OPEN_ROUTER") or os.getenv("OPENROUTER_API_KEY")
+
 
 def get_rag_resources():
     """Lazy load and return RAG resources"""
-    global _embedder, _qdrant, _gemini_client
+    global _embedder, _qdrant
 
     if _embedder is None:
         logger.info(f"Loading SentenceTransformer: {MODEL_NAME}")
@@ -45,15 +55,11 @@ def get_rag_resources():
         logger.info(f"Connecting to Qdrant: {DB_PATH}")
         _qdrant = QdrantClient(path=DB_PATH)
 
-    if _gemini_client is None:
-        api_key = os.getenv("GEMINI_API_KEY")
-        if not api_key:
-            logger.error("GEMINI_API_KEY not set in environment")
-            # We'll raise error only when query is called
-        else:
-            _gemini_client = genai.Client(api_key=api_key)
+    if not get_openrouter_key():
+        logger.error("OPEN_ROUTER not set in environment")
 
-    return _embedder, _qdrant, _gemini_client
+    return _embedder, _qdrant
+
 
 def build_context(results: list) -> str:
     seen = set()
@@ -81,10 +87,11 @@ def query(
     db_path: str = DB_PATH,
     collection_name: str = COLLECTION_NAME,
 ) -> str:
-    embedder, qdrant, client = get_rag_resources()
+    embedder, qdrant = get_rag_resources()
 
-    if not client:
-        raise ValueError("GEMINI_API_KEY not set in environment")
+    api_key = get_openrouter_key()
+    if not api_key:
+        raise ValueError("OPEN_ROUTER not set in environment")
 
     # Use the disease name directly for the most flexible vector match
     logger.info(f"Encoding query: {question}")
@@ -105,14 +112,175 @@ def query(
     if not context.strip():
         return "No relevant information found in the database for that query."
 
-    prompt = f"System: {SYSTEM_PROMPT}\n\nContext:\n{context}\n\nQuestion: {question}"
-    
-    response = client.models.generate_content(
-        model=GEMINI_MODEL,
-        contents=prompt
-    )
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": f"Context:\n{context}\n\nQuestion: {question}"},
+    ]
 
-    return response.text
+    response = requests.post(
+        OPENROUTER_URL,
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        },
+        json={
+            "model": os.getenv("OPENROUTER_MODEL", OPENROUTER_MODEL),
+            "messages": messages,
+            "temperature": 0.2,
+        },
+        timeout=120,
+    )
+    response.raise_for_status()
+    data = response.json()
+
+    if data.get("error"):
+        raise RuntimeError(f"OpenRouter error: {data['error'].get('message', data['error'])}")
+
+    choices = data.get("choices") or []
+    if not choices:
+        raise RuntimeError("OpenRouter returned no answer")
+
+    return choices[0]["message"]["content"]
+
+
+def _load_disease_catalogue() -> dict:
+    """Load the StatPearls source entries keyed by lower-case title."""
+    global _disease_catalogue
+    if _disease_catalogue is None:
+        try:
+            with open(_CATALOGUE_PATH, encoding="utf-8") as f:
+                entries = json.load(f)
+            _disease_catalogue = {
+                str(e.get("title", "")).strip().lower(): e for e in entries
+                if e.get("title")
+            }
+        except Exception as e:
+            logger.error(f"Could not load StatPearls catalogue: {e}")
+            _disease_catalogue = {}
+    return _disease_catalogue
+
+_PDF_CHAR_MAP = {
+    ord("\u03b1"): "alpha", ord("\u03b2"): "beta", ord("\u03b3"): "gamma",
+    ord("\u03b4"): "delta", ord("\u03bc"): "micro", ord("\u00b5"): "micro",
+    ord("\u03a9"): "Omega", ord("\u2265"): ">=", ord("\u2264"): "<=",
+    ord("\u2192"): "->", ord("\u2190"): "<-", ord("\u2013"): "-",
+    ord("\u2014"): "-", ord("\u2018"): "'", ord("\u2019"): "'",
+    ord("\u201c"): '"', ord("\u201d"): '"', ord("\u2022"): "-",
+    ord("\u2026"): "...",
+}
+
+def _clean_plain(value) -> str:
+    """Turn a JSON field into clean plain text."""
+    if value is None:
+        return ""
+    if isinstance(value, (list, tuple)):
+        value = " ".join(str(v) for v in value)
+    text = str(value)
+    text = re.sub(r"\[\d+(?:[,\-\u2013]\s*\d+)*\]", "", text)  # drop citation markers
+    # Make text safe for standard PDF fonts (Latin-1 only)
+    text = text.translate(_PDF_CHAR_MAP)
+    text = text.encode("latin-1", "replace").decode("latin-1")
+    text = re.sub(r"\s+", " ", text)
+    return text.strip()
+
+def _trim_sentences(text: str, limit: int) -> str:
+    """Keep full sentences up to about `limit` characters."""
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    mark = max(cut.rfind(". "), cut.rfind("? "), cut.rfind("! "))
+    if mark > limit * 0.5:
+        return cut[:mark + 1]
+    return cut.rstrip() + "..."
+
+def retrieve_disease_report(question: str, top_k: int = 15) -> str:
+    """
+    Build a structured clinical report from the local StatPearls database
+    without calling an LLM. Fast and grounded in the indexed source text.
+    """
+    embedder, qdrant = get_rag_resources()
+
+    logger.info(f"Encoding report query: {question}")
+    query_vector = embedder.encode(question).tolist()
+    hits = qdrant.query_points(
+        collection_name=COLLECTION_NAME,
+        query=query_vector,
+        limit=top_k,
+    ).points
+
+    # Pick the disease title that best matches the query (score weighted)
+    scores = {}
+    for hit in hits:
+        title = hit.payload.get("disease_title", "").strip()
+        if title:
+            scores[title] = scores.get(title, 0.0) + max(0.0, float(hit.score))
+    if not scores:
+        return f"No relevant information found in the database for {question}."
+
+    best_title = max(scores, key=scores.get)
+    entry = _load_disease_catalogue().get(best_title.lower())
+    if not entry:
+        # Fall back to the best retrieved chunks when the full entry is missing
+        chunks = []
+        seen = set()
+        for hit in hits:
+            if hit.payload.get("disease_title") != best_title:
+                continue
+            section = hit.payload.get("section_name", "")
+            if section in seen:
+                continue
+            seen.add(section)
+            chunks.append((section, _clean_plain(hit.payload.get("raw_content", ""))))
+        entry_text = " ".join(c[1] for c in chunks)
+        return (
+            f"Disease: {best_title}\n"
+            f"Introduction & Pathophysiology: {_trim_sentences(entry_text, 1400)}\n"
+        )
+
+    lines = [f"Disease: {_clean_plain(entry.get('title')) or best_title}"]
+
+    introduction = _clean_plain(entry.get("introduction"))
+    if introduction:
+        lines.append(
+            "Introduction & Pathophysiology: "
+            + _trim_sentences(introduction, 1200))
+
+    etiology = _clean_plain(entry.get("etiology"))
+    if etiology:
+        lines.append("Etiology: " + _trim_sentences(etiology, 800))
+
+    diagnosis = _clean_plain(entry.get("diagnosis"))
+    if diagnosis:
+        lines.append("Clinical Diagnosis: " + _trim_sentences(diagnosis, 1300))
+
+    treatment = _clean_plain(entry.get("treatment"))
+    if treatment:
+        lines.append(
+            "Comprehensive Treatment Strategy: "
+            + _trim_sentences(treatment, 1700))
+
+    drugs = entry.get("drugs_all") or []
+    if isinstance(drugs, str):
+        drugs = [d.strip() for d in re.split(r"[,\n;]", drugs) if d.strip()]
+    drugs = [_clean_plain(d) for d in drugs if _clean_plain(d)]
+    lines.append("Pharmacotherapy & Drugs:")
+    if drugs:
+        for drug in drugs[:14]:
+            lines.append(f"- {drug}")
+    else:
+        lines.append("- No specific medications listed in the source material")
+
+    lines.append(
+        "Differential Consideration: "
+        f"{best_title} was selected from the clinical knowledge base as the "
+        f"closest match for '{question}'. Compare with other ranked conditions "
+        "and confirm with the patient's clinical findings.")
+
+    report = "\n".join(lines)
+    logger.info(
+        f"Built retrieval report for '{question}' from '{best_title}' "
+        f"({len(report)} chars)")
+    return report
 
 
 if __name__ == "__main__":

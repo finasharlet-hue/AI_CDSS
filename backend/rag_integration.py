@@ -7,6 +7,7 @@ from pathlib import Path
 import tempfile
 import json
 import logging
+import re
 import time
 
 # Add project root to path for imports
@@ -14,9 +15,12 @@ project_root = Path(__file__).parent.parent
 if str(project_root) not in sys.path:
     sys.path.insert(0, str(project_root))
 
-from query import query, get_rag_resources
+from query import query, get_rag_resources, retrieve_disease_report
 
 logger = logging.getLogger(__name__)
+
+# Cache LLM answers so repeated analyses of the same disease are instant
+_LLM_CACHE = {}
 
 def warmup_rag():
     """Warm up RAG resources by loading models"""
@@ -30,8 +34,13 @@ def warmup_rag():
 def get_rag_output_for_disease(disease_name: str) -> str:
     """
     Query the Medical RAG system for a specific disease.
-    Uses the query module directly for efficiency.
+    Uses the query module directly for efficiency and caches the answer.
     """
+    cache_key = disease_name.strip().lower()
+    if cache_key in _LLM_CACHE:
+        logger.info(f"RAG cache hit for: {disease_name}")
+        return _LLM_CACHE[cache_key]
+
     try:
         logger.info(f"Querying RAG for: {disease_name}")
         # Use the query module directly with retry logic
@@ -42,6 +51,7 @@ def get_rag_output_for_disease(disease_name: str) -> str:
             try:
                 result = query(disease_name)
                 if result:
+                    _LLM_CACHE[cache_key] = result
                     return result
             except Exception as e:
                 attempt += 1
@@ -76,35 +86,85 @@ def generate_clinical_report_info(disease_name: str) -> dict:
     if "Error" in rag_text or "No relevant information" in rag_text:
         return info
         
-    # Simple parsing of the structured response
+    info["differential"] = ""
+
+    # Section headers from the system prompt. Match them only at the start of
+    # a line so ordinary sentences that mention a word like "diagnosis" or
+    # "treatment" do not start a new section.
+    header_patterns = (
+        ("disease", re.compile(r"^disease\s*[:\-]\s*(.*)$", re.I)),
+        ("introduction", re.compile(r"^introduction(?:\s*(?:&|and)\s*pathophysiology)?\s*[:\-]\s*(.*)$", re.I)),
+        ("diagnosis", re.compile(r"^(?:clinical\s+)?diagnosis\s*[:\-]\s*(.*)$", re.I)),
+        ("treatment", re.compile(r"^(?:comprehensive\s+)?treatment(?:\s+strategy)?\s*[:\-]\s*(.*)$", re.I)),
+        ("medication", re.compile(r"^(?:pharmacotherapy(?:\s*(?:&|and)\s*drugs)?|medication|drugs)\s*[:\-]\s*(.*)$", re.I)),
+        ("differential", re.compile(r"^differential\s+consideration\s*[:|\-]?\s*(.*)$", re.I)),
+    )
+    ignored_headers = re.compile(
+        r"^(?:etiology|causes|risk\s+factors|pathophysiology|complications|prognosis|references?|epidemiology)\s*[:\-]",
+        re.I,
+    )
+
+    def _strip_md(text):
+        text = text.replace("**", "").replace("__", "").replace("`", "")
+        text = re.sub(r"^[#*\s>]+", "", text)
+        return text.strip()
+
     current_section = None
-    for line in rag_text.split('\n'):
-        line = line.strip()
-        if not line: continue
-        
-        # Strip markdown symbols like # or *
-        clean_line = line.replace("#", "").replace("*", "").strip()
-        
-        if clean_line.lower().startswith("disease:"):
-            info["disease"] = clean_line.split(":", 1)[1].strip()
-        elif "introduction" in clean_line.lower() and "pathophysiology" in clean_line.lower():
-            current_section = "introduction"
-            info["introduction"] = clean_line.split(":", 1)[1].strip() if ":" in clean_line else ""
-        elif "diagnosis" in clean_line.lower():
-            current_section = "diagnosis"
-            info["diagnosis"] = clean_line.split(":", 1)[1].strip() if ":" in clean_line else ""
-        elif "treatment" in clean_line.lower():
-            current_section = "treatment"
-            info["treatment"] = clean_line.split(":", 1)[1].strip() if ":" in clean_line else ""
-        elif "medication" in clean_line.lower() or "drugs" in clean_line.lower():
-            current_section = "medication"
-            info["medication"] = clean_line.split(":", 1)[1].strip() if ":" in clean_line else ""
-        elif clean_line.startswith("-") and current_section:
-            # Append to current section if it's a list item
+    for raw_line in rag_text.split('\n'):
+        line = raw_line.strip()
+        if not line:
+            continue
+
+        clean_line = _strip_md(line)
+        if not clean_line:
+            continue
+
+        # Skip markdown table separator rows (|---|---|)
+        if re.fullmatch(r"[\s\-|:]+", clean_line):
+            continue
+
+        matched_header = False
+        for section, pattern in header_patterns:
+            m = pattern.match(clean_line)
+            if m:
+                current_section = section
+                rest = m.group(1).strip()
+                # Drop a trailing markdown rule left over from table output
+                rest = re.sub(r"^-+\s*", "", rest)
+                info[section] = rest
+                matched_header = True
+                break
+        if matched_header:
+            continue
+
+        if ignored_headers.match(clean_line):
+            current_section = None
+            continue
+
+        if not current_section:
+            continue
+
+        # Convert pipe-separated table rows into plain readable text
+        if clean_line.count("|") >= 2:
+            cells = [c.strip() for c in clean_line.strip("|").split("|") if c.strip()]
+            if cells:
+                clean_line = " - ".join(cells)
+
+        is_bullet = bool(re.match(r"^(?:[-*\u2022]\s+|\d+[.)]\s+)", clean_line))
+        if is_bullet:
+            # Normalise the bullet marker to a plain hyphen
+            clean_line = "- " + re.sub(r"^(?:[-*\u2022]\s+|\d+[.)]\s+)", "", clean_line).strip()
             info[current_section] += "\n" + clean_line
-        elif current_section:
-            # Append to current section if it's a continuation line
+        elif info[current_section]:
             info[current_section] += " " + clean_line
+        else:
+            info[current_section] = clean_line
+
+    # Tidy whitespace in the final section text
+    for key in ("introduction", "diagnosis", "treatment", "medication", "differential"):
+        value = info.get(key, "")
+        lines = [re.sub(r"[ \t]+", " ", ln).strip() for ln in value.split("\n")]
+        info[key] = "\n".join(ln for ln in lines if ln)
 
     return info
 
@@ -121,16 +181,15 @@ def generate_clinical_report(
     """
     rag_outputs = []
     for i, disease in enumerate(predicted_diseases):
-        if i > 0:
-            # Delay between queries to respect rate limits
-            logger.info(f"Delaying before querying {disease} (query {i+1}/{len(predicted_diseases)})...")
-            time.sleep(5)  # Increased from 2 to 5 seconds
-        
-        logger.info(f"Querying RAG for disease {i+1}/{len(predicted_diseases)}: {disease}")
-        rag_output = get_rag_output_for_disease(disease)
+        logger.info(f"Building clinical report content for {disease} ({i+1}/{len(predicted_diseases)})")
+        try:
+            rag_output = retrieve_disease_report(disease)
+        except Exception as e:
+            logger.error(f"Retrieval report failed for {disease}: {e}")
+            rag_output = f"Limited information available for {disease}"
         if rag_output:
             rag_outputs.append(rag_output)
-            logger.info(f"Successfully retrieved {len(rag_output)} characters for {disease}")
+            logger.info(f"Prepared {len(rag_output)} characters for {disease}")
         else:
             logger.warning(f"Empty output for {disease}")
             rag_outputs.append(f"Limited information available for {disease}")
@@ -155,6 +214,8 @@ def generate_clinical_report(
         "clinician": patient_data.get("clinician", "AI System"),
         "department": patient_data.get("department", "Clinical AI"),
         "facility": patient_data.get("facility", "CDSS Platform"),
+        "symptoms": patient_data.get("symptoms", ""),
+        "clinical_notes": patient_data.get("clinical_notes", ""),
         "visit_date": datetime.now().strftime("%d %b %Y"),
         "date": datetime.now().strftime("%d %b %Y, %H:%M"),
     }
@@ -182,7 +243,7 @@ def generate_clinical_report(
             [sys.executable, str(generation_script), temp_file],
             capture_output=True,
             text=True,
-            timeout=300,
+            timeout=120,
             cwd=str(project_root)
         )
         

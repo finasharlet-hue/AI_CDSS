@@ -55,7 +55,7 @@ Disease prediction → Semantic search → Evidence retrieval → LLM synthesis 
 - **Process:**
   1. Embed disease name into semantic vector
   2. Search Qdrant vector DB for top 15 relevant passages from StatPearls/medical textbooks
-  3. Google Gemini synthesizes passages into: diagnosis criteria, treatment strategy, medications, differential notes
+  3. OpenRouter LLM synthesizes passages into: diagnosis criteria, treatment strategy, medications, differential notes
 - **Output:** Evidence-based clinical summary with source grounding
 
 ---
@@ -65,10 +65,10 @@ Disease prediction → Semantic search → Evidence retrieval → LLM synthesis 
 | Component | Technology |
 |-----------|------------|
 | Backend | Flask 2.3.3, SQLAlchemy 2.0 |
-| ML | scikit-learn (Random Forest) |
+| ML | scikit-learn (MLP classifier) |
 | Embeddings | sentence-transformers (all-MiniLM-L6-v2) |
 | Vector DB | Qdrant |
-| LLM | Google Gemini (flash-latest) |
+| LLM | OpenRouter (default: openrouter/free) |
 | Frontend | HTML5, CSS3, Vanilla JavaScript |
 | PDF Generation | ReportLab |
 | Deployment | Docker, Gunicorn |
@@ -80,7 +80,7 @@ Disease prediction → Semantic search → Evidence retrieval → LLM synthesis 
 ### Prerequisites
 - Python 3.9+
 - Docker & Docker Compose (optional, for containerized deployment)
-- Google Gemini API key (free at [aistudio.google.com](https://aistudio.google.com)) for RAG functionality
+- OpenRouter API key (free at [openrouter.ai](https://openrouter.ai/keys)) for RAG functionality
 
 ### Local Setup
 
@@ -104,13 +104,13 @@ pip install -r requirements.txt
 4. Set up environment variables:
 ```bash
 cp .env.example .env
-# Edit .env with your GEMINI_API_KEY and other config
+# Edit .env with your OPEN_ROUTER key and other config
 ```
 
 5. Initialize database and train model:
 ```bash
 python train_model.py              # Trains Random Forest (one-time setup)
-python backend/init_db.py          # Creates database + prompts for admin credentials
+python -m backend.init_db          # Creates database + default users (admin/admin123, doctor/doctor123)
 ```
 
 6. Start the server:
@@ -118,7 +118,7 @@ python backend/init_db.py          # Creates database + prompts for admin creden
 python -m flask --app backend.app run
 ```
 
-Access at `http://localhost:5000`. The system will prompt you to create initial admin credentials on first startup.
+Access at `http://localhost:5000`. Log in with `admin` / `admin123` (admin) or `doctor` / `doctor123` (clinical).
 
 ### Docker Setup
 
@@ -134,7 +134,8 @@ See [.env.example](.env.example) for all required variables:
 
 | Variable | Required | Purpose |
 |----------|----------|---------|
-| `GEMINI_API_KEY` | Yes | Google Gemini API key for RAG |
+| `OPEN_ROUTER` | Yes | OpenRouter API key for RAG (`OPENROUTER_API_KEY` also works) |
+| `OPENROUTER_MODEL` | No | OpenRouter model ID (defaults to `openrouter/free`) |
 | `FLASK_ENV` | No | `development` or `production` |
 | `SECRET_KEY` | Yes | Flask session encryption key |
 | `SQLALCHEMY_DATABASE_URI` | No | Database URL (defaults to SQLite) |
@@ -215,7 +216,7 @@ AI_CDSS/
 ├── textbooks/                 # Medical knowledge base
 │   └── medical_qdrant.db      # Vector embeddings + passages
 │
-├── query.py                   # RAG engine (semantic search + Gemini)
+├── query.py                   # RAG engine (semantic search + OpenRouter)
 ├── train_model.py             # Random Forest training
 ├── requirements.txt           # Python dependencies
 ├── Dockerfile                 # Container configuration
@@ -267,7 +268,7 @@ print(engine.predict_top_k(symptoms, k=5))
 ## Known Limitations
 
 - **Educational scope:** Dataset limited to 727 conditions for research purposes
-- **Internet required:** Gemini API calls require connectivity (free tier available but rate-limited)
+- **Internet required:** OpenRouter API calls require connectivity (free models are rate-limited)
 - **Knowledge base:** Medical content sourced from StatPearls and educational textbooks
 - **Model accuracy:** Random Forest achieves reasonable performance on training data but should not be used for real diagnosis
 - **Single language:** English only
@@ -303,6 +304,6 @@ Any medical information provided is for educational demonstration only and shoul
 **Contributors:**
 - [kiptoorono](https://github.com/kiptoorono) - ML engine
 - StatPearls database for medical knowledge foundation
-- Google Gemini for LLM integration
+- OpenRouter for LLM integration
 - Qdrant for vector search infrastructure
 - scikit-learn and Flask communities

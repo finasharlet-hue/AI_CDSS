@@ -7,7 +7,7 @@ from .config import config
 from .models import db, Patient, Diagnosis, Treatment
 from .ml_engine import init_engine
 from .rag_integration import warmup_rag
-from .routes import auth_bp, patients_bp, diagnosis_bp
+from .routes import auth_bp, patients_bp, diagnosis_bp, reports_bp
 
 # Configure logging
 logging.basicConfig(
@@ -31,6 +31,9 @@ def create_app(config_name='development'):
     
     # Load configuration
     app.config.from_object(config[config_name])
+
+    # Make sure the instance folder exists for SQLite
+    os.makedirs(os.path.join(basedir, 'instance'), exist_ok=True)
     
     # Initialize extensions
     db.init_app(app)
@@ -55,6 +58,16 @@ def create_app(config_name='development'):
     app.register_blueprint(auth_bp)
     app.register_blueprint(patients_bp)
     app.register_blueprint(diagnosis_bp)
+    app.register_blueprint(reports_bp)
+
+    @app.context_processor
+    def inject_demo_settings():
+        """Expose the demo account settings to templates."""
+        return {
+            'demo_mode': bool(app.config.get('DEMO_MODE', True)),
+            'demo_username': app.config.get('DEMO_USERNAME', 'doctor'),
+            'demo_password': app.config.get('DEMO_PASSWORD', 'doctor123'),
+        }
     
     # Error handlers
     @app.errorhandler(404)

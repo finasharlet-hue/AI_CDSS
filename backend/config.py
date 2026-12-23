@@ -15,6 +15,11 @@ class Config:
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ECHO = False
     
+    # Demo account (one switch controls the login page section and sign-in)
+    DEMO_MODE = os.environ.get('DEMO_MODE', '1').strip().lower() not in ('0', 'false', 'off', 'no')
+    DEMO_USERNAME = os.environ.get('DEMO_USERNAME', 'doctor')
+    DEMO_PASSWORD = os.environ.get('DEMO_PASSWORD', 'doctor123')
+
     # Session
     PERMANENT_SESSION_LIFETIME = timedelta(minutes=30)
     SESSION_COOKIE_SECURE = False  # Set to True in production with HTTPS
